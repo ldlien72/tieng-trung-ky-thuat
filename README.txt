@@ -20,3 +20,15 @@ Máy tính (để thử micro trên localhost):
   Mở http://localhost:8080/ bằng Chrome hoặc Edge.
 
 Đổi giao diện sáng/tối: nút mặt trăng/mặt trời góc trên, hoặc mục Tiến độ.
+
+Bản web: https://ldlien72.github.io/tieng-trung-ky-thuat/
+
+Tính năng luyện (bản mới)
+-------------------------
+- Luyện nghe: nghe chép, nghe chọn nghĩa, shadowing, tốc độ chậm/bình thường/nhanh.
+- Luyện viết: tô nét chữ Hán (Hanzi Writer), gõ pinyin, xếp câu.
+- Luyện đọc: đoạn hội thoại, chạm từ xem pinyin/nghĩa, bật-tắt pinyin/Việt, câu hỏi hiểu, đọc thành tiếng.
+- Luyện nhớ từ vựng: lặp cách quãng SM-2, bộ giáo trình + HSK (tệp Excel, nhãn "bổ sung").
+- Hội thoại đối đáp: tình huống rẽ nhánh (chào hỏi, mua sắm, nhà máy…), nói hoặc gõ, góp ý văn nói / lịch sự.
+
+Tiến độ lưu cùng khóa hanngu1_elsa_v1 (không mất chuỗi/XP cũ).

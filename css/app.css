@@ -238,3 +238,33 @@ label.speed input{flex:1;accent-color:var(--violet)}
   .fcard .han{font-size:2.4rem}
   .tabs a{font-size:.6rem}
 }
+
+/* --- v2 skills --- */
+.hw-box{width:100%;max-width:320px;margin:12px auto;background:var(--paper);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-height:220px}
+.rd-pass{padding-top:4px}
+.rd-line{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line)}
+.rd-zh{display:flex;flex-wrap:wrap;gap:2px 0;line-height:1.6}
+.rd-w{appearance:none;border:0;background:transparent;color:inherit;font:inherit;font-size:1.28rem;font-weight:700;padding:2px 3px;border-radius:8px;cursor:pointer;line-height:1.35;text-align:center}
+.rd-w small{display:block;font-size:.62rem;font-weight:700;color:var(--violet);line-height:1.1}
+.rd-w:hover,.rd-w:focus{background:var(--chip)}
+.rd-punc{font-size:1.28rem;padding:2px 1px}
+.rd-pop{position:sticky;bottom:8px;z-index:3}
+.chat{display:flex;flex-direction:column;gap:10px;margin:8px 0 14px}
+.bubble{max-width:92%;padding:10px 12px;border-radius:16px;background:var(--paper);border:1px solid var(--line)}
+.bubble.npc{align-self:flex-start;border-bottom-left-radius:4px}
+.bubble.me{align-self:flex-end;background:color-mix(in srgb, var(--violet) 14%, var(--paper));border-bottom-right-radius:4px}
+.srs-grades{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin:12px 0}
+.srs-grades .btn{min-height:64px;padding:8px 4px;font-size:.88rem;line-height:1.2}
+.srs-grades small{display:block;font-weight:500;color:var(--muted);font-size:.68rem}
+.stat-row{display:flex;flex-wrap:wrap;gap:8px 12px;font-size:.82rem;color:var(--muted);margin:8px 0}
+.stat-row strong{color:var(--ink)}
+.hint-box{margin-top:10px;color:var(--muted);font-size:.88rem}
+.hint-box summary{cursor:pointer;min-height:36px;font-weight:700}
+.hint-box li{margin:6px 0}
+.ok-msg{color:var(--green);font-weight:800}
+.mean{font-size:1.15rem;margin:6px 0}
+.rate-seg{margin:8px 0}
+@media (max-width:360px){
+  .srs-grades{grid-template-columns:1fr 1fr}
+  .rd-w{font-size:1.15rem}
+}

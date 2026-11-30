@@ -1,5 +1,5 @@
 /* Service worker — cache all local assets for offline use */
-const CACHE='ttkt-v1';
+const CACHE='ttkt-v2';
 const ASSETS=[
   './',
   './index.html',
@@ -9,7 +9,11 @@ const ASSETS=[
   './js/store.js',
   './js/speech.js',
   './js/quizzes.js',
+  './js/scenarios.js',
+  './js/skills.js',
+  './js/extra-vocab.js',
   './js/app.js',
+  './vendor/hanzi-writer.min.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-192-maskable.png',
@@ -35,6 +39,23 @@ self.addEventListener('fetch', ev=>{
   const req=ev.request;
   if(req.method!=='GET') return;
   const url=new URL(req.url);
+  /* cache Hanzi Writer character data from jsDelivr for offline writing practice */
+  if(url.hostname==='cdn.jsdelivr.net' && /hanzi-writer/i.test(url.href)){
+    ev.respondWith((async()=>{
+      const c=await caches.open('ttkt-hanzi-v1');
+      const hit=await c.match(req);
+      if(hit) return hit;
+      try{
+        const res=await fetch(req);
+        if(res && res.ok) c.put(req, res.clone());
+        return res;
+      }catch(e){
+        if(hit) return hit;
+        throw e;
+      }
+    })());
+    return;
+  }
   if(url.origin!==self.location.origin) return; /* don't cache Drive audio */
   ev.respondWith((async()=>{
     const cached=await caches.match(req, {ignoreSearch:true});

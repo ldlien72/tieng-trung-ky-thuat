@@ -1,4 +1,4 @@
-/* Progress, XP, streak, SRS, skill history — localStorage */
+/* Progress, XP, streak, SRS (SM-2), skill history — localStorage */
 (function(w){
   const KEY='hanngu1_elsa_v1';
   const OLD='hanngu1_progress_v1';
@@ -11,26 +11,36 @@
     return {
       xp:0, level:1,
       streak:{count:0,last:null},
-      placement:null, /* {score, at, items:[{id,score,recognized}], weak:[], startLesson, profile} */
-      days:{}, /* '1': true */
-      units:{}, /* unitKey: {score,at,xp} */
-      attempts:[], /* last ~400 */
-      wordScores:{}, /* hanzi: {score,n,last,next,hist:[]} */
-      skillHist:{phatam:[],tuvung:[],hoithoai:[],nghe:[],nguphap:[]},
-      settings:{speed:0.9, dailyMin:15, role:'factory'},
-      selfMode:false
+      placement:null,
+      days:{},
+      units:{},
+      attempts:[],
+      wordScores:{},
+      skillHist:{phatam:[],tuvung:[],hoithoai:[],nghe:[],nguphap:[],viet:[],doc:[],nho:[]},
+      settings:{speed:0.9, dailyMin:15, role:'factory', srsNewPerDay:15, srsDecks:{textbook:true,hsk1:true}},
+      selfMode:false,
+      srsCards:{},
+      srsNewToday:{iso:'',n:0}
     };
   }
   function load(){
+    let s=null;
     try{
       const raw=localStorage.getItem(KEY);
-      if(raw){const o=Object.assign(empty(),JSON.parse(raw)); return o;}
+      if(raw) s=Object.assign(empty(),JSON.parse(raw));
     }catch(e){}
-    const s=empty();
-    try{
-      const old=JSON.parse(localStorage.getItem(OLD)||'{}');
-      Object.keys(old).forEach(k=>{ if(k.startsWith('day-')) s.days[k.slice(4)]=!!old[k]; });
-    }catch(e){}
+    if(!s){
+      s=empty();
+      try{
+        const old=JSON.parse(localStorage.getItem(OLD)||'{}');
+        Object.keys(old).forEach(k=>{ if(k.startsWith('day-')) s.days[k.slice(4)]=!!old[k]; });
+      }catch(e){}
+    }
+    s.skillHist=Object.assign(empty().skillHist, s.skillHist||{});
+    s.settings=Object.assign(empty().settings, s.settings||{});
+    s.settings.srsDecks=Object.assign({textbook:true,hsk1:true}, s.settings.srsDecks||{});
+    s.srsCards=s.srsCards||{};
+    s.srsNewToday=s.srsNewToday||{iso:'',n:0};
     return s;
   }
   function save(s){ localStorage.setItem(KEY,JSON.stringify(s)); }
@@ -71,7 +81,6 @@
         cur.score=Math.round(cur.score*0.6 + sc*0.4);
         cur.last=item.iso;
         cur.hist=(cur.hist||[]).concat(sc).slice(-8);
-        /* simple SRS: <80 review tomorrow; >=80 in 2 days; >=95 in 4 days */
         const d=new Date();
         const add= sc<80?1 : sc<95?2 : 4;
         d.setDate(d.getDate()+add);
@@ -116,7 +125,6 @@
     const s=load(); s.settings.speed=v; save(s);
   }
   function planDayNumber(){
-    /* map today onto 30/11–29/12/2026; if outside, clamp */
     const start=new Date(2026,10,30);
     const end=new Date(2026,11,29);
     const now=new Date(); now.setHours(0,0,0,0);
@@ -125,5 +133,120 @@
     if(d>end) d=end;
     return Math.floor((d-start)/86400000)+1;
   }
-  w.HNStore={load,save,addXP,bumpStreak,recordAttempt,weakWords,skillAvg,markDay,markUnit,setPlacement,setSpeed,todayISO,planDayNumber,levelOf};
+
+  /* --- SM-2 spaced repetition --- */
+  function srsId(src, typ, hanzi){ return typ+'|'+src+'|'+hanzi; }
+  function addDays(iso, n){
+    const p=iso.split('-').map(Number);
+    const d=new Date(p[0], p[1]-1, p[2]);
+    d.setDate(d.getDate()+n);
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  function srsGetDecks(){
+    const s=load();
+    return s.settings.srsDecks||{textbook:true,hsk1:true};
+  }
+  function srsSetDeck(id, on){
+    const s=load();
+    s.settings.srsDecks=s.settings.srsDecks||{};
+    s.settings.srsDecks[id]=!!on;
+    save(s);
+  }
+  function srsReview(id, q){
+    const s=load();
+    const card=s.srsCards[id];
+    if(!card) return null;
+    const today=todayISO();
+    q=Number(q);
+    card.ef = typeof card.ef==='number'?card.ef:2.5;
+    card.reps = card.reps||0;
+    card.ivl = card.ivl||0;
+    card.lapses = card.lapses||0;
+    if(q<3){
+      card.lapses++;
+      card.reps=0;
+      card.ivl=0;
+      card.due=today; /* lại trong phiên hôm nay */
+    }else{
+      card.reps++;
+      if(q===3){
+        card.ivl = card.reps<=1 ? 1 : Math.max(1, Math.round((card.ivl||1)*1.2));
+      }else if(card.reps===1){
+        card.ivl = q===5?3:1;
+      }else if(card.reps===2){
+        card.ivl = q===5?7:6;
+      }else{
+        let mul=card.ef;
+        if(q===5) mul*=1.3;
+        card.ivl=Math.max((card.ivl||1)+1, Math.round((card.ivl||1)*mul));
+      }
+      card.due=addDays(today, card.ivl);
+    }
+    card.ef=Math.max(1.3, card.ef+(0.1-(5-q)*(0.08+(5-q)*0.02)));
+    card.last=today;
+    card.lastQ=q;
+    card.reviews=(card.reviews||0)+1;
+    s.srsCards[id]=card;
+    save(s);
+    const sc=q<3?40:q===3?65:q===4?90:100;
+    recordAttempt({skill:'nho',score:sc,kind:'srs-'+q,words:[{hanzi:card.hanzi,score:sc}],target:card.hanzi});
+    if(q>=4) addXP(q===5?8:5, 'srs');
+    return load().srsCards[id];
+  }
+  function srsIntroduce(item){
+    const s=load();
+    const today=todayISO();
+    if(s.srsNewToday.iso!==today){ s.srsNewToday={iso:today,n:0}; }
+    const limit=s.settings.srsNewPerDay||15;
+    if(s.srsNewToday.n>=limit) return null;
+    const typ=item.typ||'hanzi-nghia';
+    const id=srsId(item.src, typ, item.hanzi);
+    if(s.srsCards[id]) return s.srsCards[id];
+    s.srsCards[id]={
+      id, hanzi:item.hanzi, py:item.py||'', vi:item.vi||'', src:item.src, typ,
+      ef:2.5, reps:0, ivl:0, lapses:0, due:today, reviews:0, last:null, bonus:!!item.bonus
+    };
+    s.srsNewToday.n++;
+    save(s);
+    return s.srsCards[id];
+  }
+  function srsDueCards(){
+    const s=load();
+    const today=todayISO();
+    return Object.keys(s.srsCards).map(k=>s.srsCards[k]).filter(c=>c && c.due<=today);
+  }
+  function srsDueCount(){
+    return srsDueCards().length + srsNewRemaining();
+  }
+  function srsNewRemaining(){
+    const s=load();
+    const today=todayISO();
+    const used=(s.srsNewToday && s.srsNewToday.iso===today)?(s.srsNewToday.n||0):0;
+    const limit=s.settings.srsNewPerDay||15;
+    return Math.max(0, limit-used);
+  }
+  function srsStats(){
+    const s=load();
+    const today=todayISO();
+    const cards=Object.keys(s.srsCards).map(k=>s.srsCards[k]);
+    const due=cards.filter(c=>c.due<=today).length;
+    const reviewedToday=cards.filter(c=>c.last===today).length;
+    const newToday=(s.srsNewToday && s.srsNewToday.iso===today)?(s.srsNewToday.n||0):0;
+    const learned=cards.filter(c=>c.reps>=2).length;
+    const total=cards.length;
+    const todayAttempts=(s.attempts||[]).filter(a=>a.iso===today && a.skill==='nho');
+    const ok=todayAttempts.filter(a=>a.score>=80).length;
+    return {
+      due, newToday, newLeft:srsNewRemaining(), reviewedToday, learned, total,
+      retentionToday: todayAttempts.length?Math.round(ok/todayAttempts.length*100):null
+    };
+  }
+  function srsResetNewCounterIfNeeded(){
+    const s=load();
+    const today=todayISO();
+    if(s.srsNewToday.iso!==today){ s.srsNewToday={iso:today,n:0}; save(s); }
+  }
+
+  w.HNStore={load,save,addXP,bumpStreak,recordAttempt,weakWords,skillAvg,markDay,markUnit,setPlacement,setSpeed,todayISO,planDayNumber,levelOf,
+    srsId,srsGetDecks,srsSetDeck,srsReview,srsIntroduce,srsDueCards,srsDueCount,srsNewRemaining,srsStats,srsResetNewCounterIfNeeded};
 })(window);

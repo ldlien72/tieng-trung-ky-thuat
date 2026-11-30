@@ -79,13 +79,13 @@
   function getSpeed(){
     try{ return (HNStore.load().settings.speed)||0.9; }catch(e){return 0.9}
   }
-  function speak(text, btn){
+  function speak(text, btn, rate){
     if(!text || typeof speechSynthesis==='undefined'){
       alert('Trình duyệt chưa hỗ trợ đọc tiếng Trung (speechSynthesis).'); return;
     }
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(text);
-    u.lang='zh-CN'; u.rate=getSpeed();
+    u.lang='zh-CN'; u.rate=(typeof rate==='number'&&isFinite(rate))?rate:getSpeed();
     const vs=speechSynthesis.getVoices()||[];
     const v=vs.find(x=>x.lang&&x.lang.toLowerCase().startsWith('zh-cn'))||vs.find(x=>x.lang&&x.lang.toLowerCase().startsWith('zh'));
     if(v) u.voice=v;
