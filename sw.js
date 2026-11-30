@@ -1,0 +1,63 @@
+/* Service worker — cache all local assets for offline use */
+const CACHE='ttkt-v1';
+const ASSETS=[
+  './',
+  './index.html',
+  './manifest.json',
+  './css/app.css',
+  './js/data.js',
+  './js/store.js',
+  './js/speech.js',
+  './js/quizzes.js',
+  './js/app.js',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-192-maskable.png',
+  './icons/icon-512-maskable.png',
+  './icons/apple-touch-icon.png',
+  './icons/favicon-32.png'
+];
+self.addEventListener('install', ev=>{
+  ev.waitUntil((async()=>{
+    const c=await caches.open(CACHE);
+    await c.addAll(ASSETS);
+    await self.skipWaiting();
+  })());
+});
+self.addEventListener('activate', ev=>{
+  ev.waitUntil((async()=>{
+    const keys=await caches.keys();
+    await Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', ev=>{
+  const req=ev.request;
+  if(req.method!=='GET') return;
+  const url=new URL(req.url);
+  if(url.origin!==self.location.origin) return; /* don't cache Drive audio */
+  ev.respondWith((async()=>{
+    const cached=await caches.match(req, {ignoreSearch:true});
+    if(cached){
+      /* stale-while-revalidate for html/js/css */
+      ev.waitUntil(fetch(req).then(res=>{
+        if(res && res.ok) caches.open(CACHE).then(c=>c.put(req, res.clone()));
+      }).catch(()=>{}));
+      return cached;
+    }
+    try{
+      const res=await fetch(req);
+      if(res && res.ok){
+        const c=await caches.open(CACHE);
+        c.put(req, res.clone());
+      }
+      return res;
+    }catch(e){
+      if(req.mode==='navigate'){
+        const fallback=await caches.match('./index.html');
+        if(fallback) return fallback;
+      }
+      throw e;
+    }
+  })());
+});

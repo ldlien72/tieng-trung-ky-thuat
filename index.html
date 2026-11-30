@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5b3cc4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#120c1c" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tiếng Trung Kỹ Thuật">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="Học Giáo trình Hán ngữ 1 trên điện thoại: luyện nói, 15 bài, đề kiểm tra, dùng được khi không mạng.">
+<title>Tiếng Trung Kỹ Thuật</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="stylesheet" href="./css/app.css">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+</head>
+<body>
+<header class="appbar">
+  <a class="brand" href="#/hom-nay">Tiếng Trung Kỹ Thuật
+    <small>Hán ngữ 1 · 30 ngày</small>
+  </a>
+  <div class="pills">
+    <span class="pill" id="chrome-stats">⭐ 0</span>
+    <button type="button" class="iconbtn" id="theme-btn" title="Đổi giao diện sáng/tối" aria-label="Đổi giao diện">◐</button>
+  </div>
+</header>
+<main id="app">
+  <p>Đang tải… Hãy bật JavaScript. Nên mở bằng Chrome trên điện thoại.</p>
+</main>
+<nav class="tabs" aria-label="Mục chính">
+  <a href="#/hom-nay" data-tab="hom-nay"><span class="ic">🏠</span>Hôm nay</a>
+  <a href="#/luyen-noi" data-tab="luyen-noi"><span class="ic">🎤</span>Luyện nói</a>
+  <a href="#/bai-hoc" data-tab="bai-hoc"><span class="ic">📗</span>Bài học</a>
+  <a href="#/kiem-tra" data-tab="kiem-tra"><span class="ic">📝</span>Kiểm tra</a>
+  <a href="#/tien-do" data-tab="tien-do"><span class="ic">📊</span>Tiến độ</a>
+</nav>
+<script src="./js/data.js"></script>
+<script src="./js/store.js"></script>
+<script src="./js/speech.js"></script>
+<script src="./js/quizzes.js"></script>
+<script src="./js/app.js"></script>
+</body>
+</html>
