@@ -563,7 +563,7 @@
       '<button type="button" data-act="sk-doc-tog" data-k="showVi" class="'+(m.showVi?'on':'')+'">Nghĩa Việt</button></div>'+
       '<div class="card rd-pass">'+body+'</div>'+pop+
       '<div class="card"><h3>Đọc thành tiếng</h3>'+insecureNotice()+
-      '<p class="muted">Đọc cả đoạn (hoặc từng câu). Nhấn mic để nói, nói xong máy tự dừng.</p>'+
+      '<p class="muted">Đọc cả đoạn (hoặc từng câu). Nhấn mic, đợi “Sẵn sàng, hãy nói”, rồi đọc. Nói xong nhấn <strong>Kết thúc</strong> hoặc im vài giây để máy tự dừng.</p>'+
       HNSpeech.speakCardHTML((p.lines||[]).map(l=>l.zh).join(''),'','',{skill:'doc',kind:'readaloud'})+'</div>'+qhtml;
   }
 
@@ -750,7 +750,7 @@
     html+='</div>';
     return html;
   }
-  function convSubmit(text){
+  function convSubmit(text, meta){
     const sc=(w.HN_SCENARIOS||[]).find(x=>x.id===st.conv.sid);
     if(!sc) return;
     const node=sc.nodes[st.conv.node];
@@ -761,6 +761,14 @@
     const score=best.score;
     st.conv.history.push({who:'me', zh:user, note:score>=70?('Khớp '+score+'%'):('Chưa khớp lắm ('+score+'%)')});
     st.conv.feedback=convFeedback(best, user);
+    if(meta && (meta.pcm||meta.analysis) && w.HNVoice){
+      try{
+        const target=(best.hit&&best.hit.zh)||user;
+        const an=meta.analysis && (!best.hit || meta.analysis.target===target) ? meta.analysis :
+          (meta.pcm?HNVoice.analyzePcm(meta.pcm, meta.sampleRate||48000, target, user, {pronScore:score}):null);
+        if(an) st.conv.feedback+=HNVoice.renderPanel(an,{light:true});
+      }catch(e){}
+    }
     HNStore.recordAttempt({skill:'hoithoai',score:score,kind:'convo',words:[{hanzi:onlyHan((best.hit&&best.hit.zh)||user),score}],target:(best.hit&&best.hit.zh)||user,recognized:user});
     if(score>=70) HNStore.addXP(6,'convo');
     const next= score>=70 && best.hit && best.hit.next ? best.hit.next : (score>=70 ? 'end' : null);
@@ -923,13 +931,13 @@
     }
     return false;
   }
-  function receiveSpeech(text, audioUrl){
-    convSubmit(text||'');
+  function receiveSpeech(text, audioUrl, meta){
+    convSubmit(text||'', meta||{audioUrl:audioUrl});
   }
 
   HNSpeech.onUtterance=function(card, payload){
-    if(payload && payload.mode==='convo' || (card && card.getAttribute('data-mode')==='convo')){
-      receiveSpeech(payload&&payload.text, payload&&payload.audioUrl);
+    if((payload && payload.mode==='convo') || (card && card.getAttribute('data-mode')==='convo')){
+      receiveSpeech(payload&&payload.text, payload&&payload.audioUrl, payload);
       return true;
     }
     return false;

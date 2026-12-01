@@ -237,17 +237,26 @@
   function renderScore(result, opts){
     const pct=result.overall;
     const band=colorFor(pct);
+    const hasRec=!!(result.recognized&&String(result.recognized).trim());
     const chips=result.syls.map(s=>
       `<span class="syl ${s.band}" title="${esc(s.tip)}"><b class="zh">${esc(s.ch)}</b><small>${esc(s.py||'')}</small></span>`
     ).join('');
-    const tips=result.syls.filter(s=>s.band!=='green').slice(0,6).map(s=>
+    const tips=hasRec? result.syls.filter(s=>s.band!=='green').slice(0,6).map(s=>
       `<li><span class="zh">${esc(s.ch)}</span> (${esc(s.py||'?')}): ${esc(s.tip)}</li>`
-    ).join('');
+    ).join('') : '';
+    const recLine=hasRec
+      ? `<p class="rec-line">Hệ thống nhận: <span class="zh">${esc(result.recognized)}</span></p>`
+      : (result.analysis
+        ? `<p class="muted rec-line">Chưa nhận được chữ Hán (trình duyệt hoặc mạng). Dưới đây là phân tích thanh điệu / nhịp từ file ghi âm — chỉ là ước lượng trên máy.</p>`
+        : `<p class="rec-line">Hệ thống nhận: <span class="zh">—</span></p>`);
+    const okMsg=hasRec? `<p class="ok-msg">Rất tốt — các âm đều khớp.</p>` : '';
     return `<div class="score-block band-${band}">
       <div class="ring ${band}"><span>${pct}</span><small>%</small></div>
-      <div class="syl-row">${chips}</div>
-      <p class="rec-line">Hệ thống nhận: <span class="zh">${esc(result.recognized||'—')}</span></p>
-      ${tips?`<ul class="tips">${tips}</ul>`: `<p class="ok-msg">Rất tốt — các âm đều khớp.</p>`}
+      ${hasRec?`<div class="syl-row">${chips}</div>`:''}
+      ${recLine}
+      ${tips?`<ul class="tips">${tips}</ul>`: okMsg}
+      ${(result.analysis && w.HNVoice)?HNVoice.renderPanel(result.analysis,{light:!!(opts&&opts.light)}):''}
+      ${(result.notice)?'<div class="notice">'+esc(result.notice)+'</div>':''}
       <div class="flex score-actions" style="justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px">
         ${playBtn(result.target,'Nghe mẫu')}
         ${(opts&&opts.audioUrl)?`<button type="button" class="btn sm ghost" data-act="mic-replay-me" data-url="${esc(opts.audioUrl)}">Nghe lại tôi</button>`:''}
@@ -314,81 +323,10 @@
   };
 })(window);
 
-/* ELSA-style tap-to-talk: tap start, auto-stop on silence, tap again to stop, optional MediaRecorder */
+
+/* Tap-to-talk session — VAD, noise-robust listening, pitch analysis via HNVoice */
 (function(w){
   const S=w.HNSpeech; if(!S) return;
-  const SILENCE_MS=1600;
-  const MAX_MS=15000;
-  const st={active:false, card:null, btn:null, rec:null, mr:null, stream:null, chunks:[], audioUrl:null, text:'', timer:null, maxTimer:null, starting:false};
-
-  function hint(card, msg){
-    const el=card && card.querySelector('.mic-hint');
-    if(el) el.textContent=msg;
-  }
-  function live(card, text, show){
-    const el=card && card.querySelector('.mic-live');
-    if(!el) return;
-    if(!show || !text){ el.hidden=true; el.textContent=''; return; }
-    el.hidden=false; el.textContent=text;
-  }
-  function setState(card, mode){
-    if(!card) return;
-    card.setAttribute('data-mic', mode||'ready');
-    const btn=card.querySelector('.mic-btn');
-    if(btn){
-      btn.classList.toggle('hot', mode==='listening');
-      btn.classList.toggle('scoring', mode==='scoring');
-      btn.setAttribute('aria-label', mode==='listening'?'Đang nghe, nhấn để dừng': mode==='scoring'?'Đang chấm':'Nhấn để nói');
-    }
-  }
-  function revoke(){
-    if(st.audioUrl){ try{ URL.revokeObjectURL(st.audioUrl); }catch(e){} st.audioUrl=null; }
-  }
-  function stopStream(){
-    if(st.stream){ try{ st.stream.getTracks().forEach(t=>t.stop()); }catch(e){} st.stream=null; }
-    st.mr=null;
-  }
-  function clearTimers(){
-    if(st.timer){ clearTimeout(st.timer); st.timer=null; }
-    if(st.maxTimer){ clearTimeout(st.maxTimer); st.maxTimer=null; }
-  }
-  function bumpSilence(){
-    if(st.timer) clearTimeout(st.timer);
-    st.timer=setTimeout(()=>{ if(st.active) stopMic(false); }, SILENCE_MS);
-  }
-
-  async function startRecorder(){
-    if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && w.MediaRecorder)) return;
-    try{
-      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-      if(!st.active){ stream.getTracks().forEach(t=>t.stop()); return; }
-      st.stream=stream; st.chunks=[];
-      let mime='';
-      if(MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mime='audio/webm;codecs=opus';
-      else if(MediaRecorder.isTypeSupported('audio/webm')) mime='audio/webm';
-      else if(MediaRecorder.isTypeSupported('audio/mp4')) mime='audio/mp4';
-      st.mr=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
-      st.mr.ondataavailable=e=>{ if(e.data&&e.data.size) st.chunks.push(e.data); };
-      st.mr.start();
-    }catch(e){ st.mr=null; }
-  }
-  function finishRecorder(){
-    return new Promise(resolve=>{
-      if(!st.mr || st.mr.state==='inactive'){ resolve(st.audioUrl); return; }
-      st.mr.onstop=()=>{
-        try{
-          if(st.chunks.length){
-            revoke();
-            const blob=new Blob(st.chunks, {type:st.mr.mimeType||'audio/webm'});
-            st.audioUrl=URL.createObjectURL(blob);
-          }
-        }catch(e){}
-        stopStream();
-        resolve(st.audioUrl);
-      };
-      try{ st.mr.stop(); }catch(e){ stopStream(); resolve(st.audioUrl); }
-    });
-  }
 
   function errorTip(err){
     const code=(err&&err.code)||err||'';
@@ -397,126 +335,93 @@
     if(code==='audio-capture'||code==='no-device')
       return 'Không tìm thấy micro. Kiểm tra quyền và thiết bị thu âm.';
     if(code==='network')
-      return 'Nhận dạng giọng của Chrome cần mạng lần này. Khi không có mạng, hãy gõ câu hoặc tự chấm.';
+      return 'Nhận dạng chữ của Chrome cần mạng lần này. Máy vẫn thu âm để phân tích thanh điệu.';
     if(code==='no-api')
       return 'Trình duyệt này chưa hỗ trợ nhận dạng giọng tiếng Trung (thường gặp trên iPhone Safari). Hãy gõ câu bên dưới, hoặc dùng Chrome trên Android / máy tính.';
-    if(code==='no-speech'||code==='aborted')
-      return 'Chưa nhận được lời nói. Nhấn mic, nói rõ rồi dừng — hoặc gõ câu.';
+    if(code==='no-speech'||code==='aborted'||code==='timeout-pre')
+      return 'Không nghe thấy giọng, nhấn lại mic.';
+    if(code==='timeout-max')
+      return 'Đã hết thời gian tối đa, micro tự tắt. Nhấn mic để nói lại.';
     return 'Không nhận được lời nói. Thử lại, hoặc gõ câu / tự chấm.';
   }
 
-  function emitResult(card, text, audioUrl){
+  function resetCard(card, hint){
+    if(!card) return;
+    card.setAttribute('data-mic','ready');
+    const btn=card.querySelector('.mic-btn');
+    if(btn){ btn.classList.remove('hot','scoring'); }
+    const stop=card.querySelector('[data-act="mic-stop"]');
+    if(stop) stop.hidden=true;
+    const h=card.querySelector('.mic-hint');
+    if(h) h.textContent=hint||'Nhấn mic để nói · sẵn sàng rồi hãy nói';
+    const st=card.querySelector('.mic-status');
+    if(st) st.textContent='';
+    const live=card.querySelector('.mic-live');
+    if(live){ live.hidden=true; live.textContent=''; }
+  }
+
+  function completeMic(card, payload){
+    if(!card) return;
+    payload=payload||{};
     const zh=card.getAttribute('data-zh')||'';
     const mode=card.getAttribute('data-mode')||'speak';
-    const ev=new CustomEvent('hn-mic-result', {bubbles:true, detail:{text, audioUrl, zh, mode, card}});
-    card.dispatchEvent(ev);
-    if(w.HNSpeech.onUtterance && HNSpeech.onUtterance(card, {text, audioUrl, zh, mode})===true) return;
-    /* default: score against data-zh */
-    if(mode==='convo') return;
-    const slot=card.querySelector('.result-slot');
-    if(!text){
-      if(slot) slot.innerHTML='<div class="notice">Chưa kịp nghe. Nhấn mic, nói rõ, máy sẽ tự dừng khi bạn ngừng nói.</div>'+(w.HNApp&&HNApp.selfBtns?HNApp.selfBtns():'');
-      setState(card,'ready'); hint(card,'Nhấn mic để nói · nói xong máy tự dừng');
+    const text=(payload.text||'').trim();
+    const audioUrl=payload.audioUrl||null;
+    const reason=payload.reason||'';
+    const pcm=payload.pcm;
+    const sr=payload.sampleRate||48000;
+
+    if(reason==='timeout-pre' && !text){
+      const slot=card.querySelector('.result-slot');
+      if(slot) slot.innerHTML='<div class="notice">Không nghe thấy giọng, nhấn lại mic. (Máy chờ khoảng 8 giây kể từ khi sẵn sàng. Có thể tăng độ nhạy trong Tiến độ.)</div>'+(w.HNApp&&HNApp.selfBtns?HNApp.selfBtns():'');
+      resetCard(card, 'Không nghe thấy giọng — nhấn lại mic');
       return;
     }
-    const result=S.scoreUtterance(zh, text);
+
+    let analysis=null;
+    let pron=null;
+    if(zh && text){
+      try{ pron=S.scoreUtterance(zh, text); }catch(e){ pron=null; }
+    }
+    if(pcm && pcm.length>sr*0.08 && zh && w.HNVoice && HNVoice.analyzePcm){
+      try{
+        analysis=HNVoice.analyzePcm(pcm, sr, zh, text, {pronScore: pron?pron.overall:null, recSyls: pron&&pron.syls});
+      }catch(e){ console.warn('voice analysis', e); }
+    }
+
+    const ev=new CustomEvent('hn-mic-result', {bubbles:true, detail:{text, audioUrl, zh, mode, card, analysis, reason, pcm, sampleRate:sr}});
+    try{ card.dispatchEvent(ev); }catch(e){}
+    if(w.HNSpeech.onUtterance && HNSpeech.onUtterance(card, {text, audioUrl, zh, mode, analysis, reason, pcm, sampleRate:sr})===true){
+      resetCard(card, 'Nhấn mic để đáp lại');
+      return;
+    }
+    if(mode==='convo'){ resetCard(card, 'Nhấn mic để đáp lại'); return; }
+
+    const slot=card.querySelector('.result-slot');
+    if(!text && !analysis){
+      if(slot) slot.innerHTML='<div class="notice">'+S.esc(errorTip(reason||'no-speech'))+'</div>'+(w.HNApp&&HNApp.selfBtns?HNApp.selfBtns():'');
+      resetCard(card);
+      return;
+    }
+    const result=pron||S.scoreUtterance(zh, text||'');
+    result.analysis=analysis||null;
+    if(analysis && typeof analysis.overall==='number'){
+      result.overall=analysis.overall;
+      result.voiceOverall=analysis.overall;
+    }
+    if(reason==='timeout-max') result.notice='Đã hết thời gian tối đa (khoảng 18 giây sau khi bắt đầu nói), micro tự tắt.';
     if(w.HNApp && HNApp.applyMicResult) HNApp.applyMicResult(card, result, audioUrl);
     else if(slot) slot.innerHTML=S.renderScore(result,{audioUrl:audioUrl});
-    setState(card,'ready'); hint(card,'Nhấn mic để nói lại');
-  }
-
-  async function startMic(btn, opts){
-    const card=btn.closest('.speak-card')||btn.closest('[data-zh]');
-    if(!card) return;
-    if(st.active && st.card===card){ stopMic(false); return; }
-    if(st.active) await stopMic(true);
-    if(!S.isSecure() || !S.canRecognize()){
-      const slot=card.querySelector('.result-slot');
-      if(slot) slot.innerHTML='<div class="notice">'+S.esc(errorTip(!S.isSecure()?'no-https': 'no-api'))+'</div>';
-      const fb=card.querySelector('.type-fallback'); if(fb) fb.open=true;
-      return;
-    }
-    st.active=true; st.starting=true; st.card=card; st.btn=btn; st.text=''; st.chunks=[];
-    setState(card,'listening');
-    hint(card, (opts&&opts.auto)?'Đang nghe… hãy đáp lại · nhấn mic để dừng':'Đang nghe… hãy nói · nhấn lần nữa để dừng');
-    live(card,'',false);
-    const slot=card.querySelector('.result-slot');
-    if(slot) slot.innerHTML='';
-    startRecorder();
-    const Ctor=w.SpeechRecognition||w.webkitSpeechRecognition;
-    const rec=new Ctor();
-    st.rec=rec;
-    rec.lang='zh-CN';
-    rec.interimResults=true;
-    rec.maxAlternatives=3;
-    rec.continuous=true;
-    rec.onresult=ev=>{
-      let text='';
-      for(let i=0;i<ev.results.length;i++) text+=ev.results[i][0].transcript;
-      st.text=text;
-      live(card, text, true);
-      bumpSilence();
-    };
-    rec.onerror=ev=>{
-      const code=ev.error||'error';
-      if(code==='no-speech' || code==='aborted') return;
-      if(st.card===card){
-        const slot=card.querySelector('.result-slot');
-        if(slot) slot.innerHTML='<div class="notice">'+S.esc(errorTip(code))+'</div>';
-        const fb=card.querySelector('.type-fallback'); if(fb && (code==='not-allowed'||code==='no-api')) fb.open=true;
-      }
-    };
-    rec.onend=()=>{
-      /* if still marked active, recognition ended on its own (silence) */
-      if(st.active && st.card===card) stopMic(false, true);
-    };
-    try{ rec.start(); st.starting=false; bumpSilence(); }
-    catch(e){
-      st.starting=false; st.active=false;
-      setState(card,'ready');
-      const slot=card.querySelector('.result-slot');
-      if(slot) slot.innerHTML='<div class="notice">'+S.esc(errorTip(e&&e.code||'start-fail'))+'</div>';
-      stopStream();
-      return;
-    }
-    st.maxTimer=setTimeout(()=>{ if(st.active) stopMic(false); }, MAX_MS);
-  }
-
-  async function stopMic(discard, fromRecEnd){
-    if(!st.active && !st.starting) return;
-    const card=st.card, text=st.text, btn=st.btn;
-    st.active=false;
-    clearTimers();
-    if(card) setState(card,'scoring');
-    if(card) hint(card,'Đang chấm…');
-    if(!fromRecEnd){ try{ if(st.rec) st.rec.stop(); }catch(e){} }
-    st.rec=null;
-    const audioUrl=discard?null:await finishRecorder();
-    if(discard){ stopStream(); if(card){ setState(card,'ready'); hint(card,'Nhấn mic để nói · nói xong máy tự dừng'); live(card,'',false);} return; }
-    live(card,'',false);
-    emitResult(card, text, audioUrl);
-  }
-
-  function toggleMic(btn, opts){
-    const card=btn && (btn.closest('.speak-card')||btn.closest('[data-zh]'));
-    if(st.active && st.card===card){ stopMic(false); return; }
-    startMic(btn, opts||{});
-  }
-
-  function replayMe(url){
-    if(!url) return;
-    try{
-      if(typeof speechSynthesis!=='undefined') speechSynthesis.cancel();
-      const a=new Audio(url);
-      a.play().catch(()=>{});
-    }catch(e){}
+    resetCard(card, 'Nhấn mic để nói lại');
   }
 
   function speakCardHTML(zh, py, vi, attrs){
     const pinyin=py||S.pinyinLine(zh);
     const extra=attrs||{};
     const data=Object.keys(extra).filter(k=>extra[k]!=null&&extra[k]!=='').map(k=>' data-'+k+'="'+S.esc(String(extra[k]))+'"').join('');
-    const can=S.canRecognize() && S.isSecure();
+    const can=S.isSecure();
+    const cfg=(w.HNVoice&&HNVoice.getSettings)?HNVoice.getSettings():{silenceMs:2000,sensitivity:'medium'};
+    const sensLab={low:'thấp',medium:'vừa',high:'cao'}[cfg.sensitivity]||'vừa';
     return '<div class="speak-stage speak-card" data-zh="'+S.esc(zh)+'" data-py="'+S.esc(pinyin)+'"'+data+'>'+
       (zh?'<div class="target zh">'+S.esc(zh)+'</div>':'')+
       (pinyin?'<div class="tpy">'+S.esc(pinyin)+'</div>':'')+
@@ -525,9 +430,13 @@
       '<div class="mic-wrap">'+
         '<div class="mic-rings" aria-hidden="true"><i></i><i></i></div>'+
         '<button type="button" class="mic-btn" data-act="mic-tap" aria-label="Nhấn để nói">🎤</button>'+
-        '<div class="mic-hint">'+(can?'Nhấn mic để nói · nói xong máy tự dừng':'Nhấn để xem hướng dẫn · hoặc gõ câu bên dưới')+'</div>'+
+        '<button type="button" class="btn sm teal mic-stop" data-act="mic-stop" hidden>Kết thúc</button>'+
+        '<div class="mic-hint">'+(can?'Nhấn mic để nói · máy chờ bạn mở lời, rồi tự dừng khi im':'Hãy gõ câu bên dưới (cần HTTPS để dùng mic)')+'</div>'+
+        '<div class="mic-status muted"></div>'+
+        '<canvas class="mic-meter" width="280" height="44" aria-hidden="true"></canvas>'+
         '<div class="mic-live muted" hidden></div>'+
       '</div>'+
+      '<p class="muted mic-cfg">Độ nhạy: '+sensLab+' · chờ im '+(cfg.silenceMs/1000).toFixed(1)+' giây · <a href="#/tien-do">Chỉnh trong Tiến độ</a></p>'+
       '<div class="legend"><span><i class="g"></i>Đúng</span><span><i class="y"></i>Sai thanh / gần</span><span><i class="r"></i>Chưa khớp</span></div>'+
       '<div class="result-slot"></div>'+
       '<details class="hint-box type-fallback"><summary>Gõ câu nếu không dùng được micro</summary>'+
@@ -538,33 +447,45 @@
   }
 
   function handleAct(act, t){
-    if(act==='mic-tap'){ toggleMic(t); return true; }
+    if(act==='mic-tap'){
+      if(w.HNVoice) HNVoice.toggle(t);
+      return true;
+    }
+    if(act==='mic-stop'){
+      const card=t.closest('.speak-card');
+      if(w.HNVoice && HNVoice.isActive()) HNVoice.endSession('tap');
+      return true;
+    }
     if(act==='mic-retry'){
       const card=t.closest('.speak-card'); if(!card) return true;
       const slot=card.querySelector('.result-slot'); if(slot) slot.innerHTML='';
       const btn=card.querySelector('.mic-btn');
-      if(btn) toggleMic(btn);
+      if(btn && w.HNVoice) HNVoice.toggle(btn);
       return true;
     }
-    if(act==='mic-replay-me'){ replayMe(t.getAttribute('data-url')); return true; }
+    if(act==='mic-replay-me'){
+      const url=t.getAttribute('data-url');
+      if(!url) return true;
+      try{ if(typeof speechSynthesis!=='undefined') speechSynthesis.cancel(); new Audio(url).play().catch(()=>{}); }catch(e){}
+      return true;
+    }
     if(act==='mic-type'){
       const card=t.closest('.speak-card'); if(!card) return true;
       const inp=card.querySelector('.mic-type');
-      const text=inp?inp.value.trim():'';
-      emitResult(card, text, null);
+      completeMic(card, {text:inp?inp.value.trim():'', audioUrl:null, reason:'typed'});
       return true;
     }
     return false;
   }
 
-  S.listenTap={startMic,stopMic,toggleMic};
-  S.toggleMic=toggleMic;
-  S.replayMe=replayMe;
+  S._completeMic=completeMic;
+  S.toggleMic=function(btn, opts){ if(w.HNVoice) HNVoice.toggle(btn, opts||{}); };
+  S.replayMe=function(url){ try{ if(url) new Audio(url).play().catch(()=>{}); }catch(e){} };
   S.speakCardHTML=speakCardHTML;
   S.handleMicAct=handleAct;
   S.micErrorTip=errorTip;
   S.startListeningOn=function(card, opts){
-    const btn=card && card.querySelector('.mic-btn');
-    if(btn) startMic(btn, opts||{auto:true});
+    if(card && w.HNVoice) HNVoice.startSession(card, opts||{auto:true});
   };
+  S.listenTap={toggle:S.toggleMic, stop:function(){ if(w.HNVoice) HNVoice.endSession('tap'); }};
 })(window);

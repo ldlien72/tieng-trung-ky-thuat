@@ -79,6 +79,7 @@ a{color:var(--violet);text-decoration:none}
 .box.bonus{border-color:var(--gold);background:linear-gradient(180deg,color-mix(in srgb,var(--yellow-bg) 70%,var(--paper)),var(--paper))}
 .box.grammar{border-left:5px solid var(--teal)}
 .grid{display:grid;gap:10px}
+[hidden]{display:none !important;}
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   min-height:var(--taph);padding:10px 16px;border-radius:999px;border:0;
@@ -306,3 +307,30 @@ label.speed input{flex:1;accent-color:var(--violet)}
 }
 .day-cell .tag{font-size:.62rem;padding:1px 5px;display:inline-block;margin-top:2px}
 
+
+/* --- v4 mic + voice analysis --- */
+canvas.mic-meter{
+  display:block;width:min(280px,92vw);height:44px;margin-top:10px;
+  border-radius:10px;background:color-mix(in srgb,var(--chip) 80%,var(--paper));
+  border:1px solid var(--line);
+}
+.speak-card[data-mic="ready"] canvas.mic-meter,
+.speak-card:not([data-mic]) canvas.mic-meter{opacity:.45}
+.speak-card[data-mic="waiting"] .mic-rings i,
+.speak-card[data-mic="listening"] .mic-rings i{animation:micring 1.6s ease-out infinite}
+.speak-card[data-mic="waiting"] .mic-rings i:nth-child(2),
+.speak-card[data-mic="listening"] .mic-rings i:nth-child(2){animation-delay:.5s}
+.mic-stop{margin-top:10px;min-width:140px}
+.mic-status{margin-top:6px;font-size:.78rem;text-align:center;min-height:1.1em}
+.mic-cfg{font-size:.75rem;margin:4px 0 0;text-align:center}
+.mic-cfg a{color:var(--violet);font-weight:700}
+.voice-panel,.voice-light{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);text-align:left}
+.voice-panel h3{margin:0 0 6px;font-size:1rem}
+.pitch-svg{display:block;margin:8px 0 2px;color:var(--ink);background:color-mix(in srgb,var(--chip) 50%,var(--paper));border-radius:12px;border:1px solid var(--line)}
+.pitch-leg{justify-content:center;gap:14px;display:flex;flex-wrap:wrap;font-size:.78rem;color:var(--muted)}
+.pitch-leg i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.skill-row strong.green{color:var(--green)}
+.skill-row strong.yellow{color:#8a6200}
+.skill-row strong.red{color:var(--red)}
+[data-theme="dark"] .skill-row strong.yellow,:root:not([data-theme="light"]) .skill-row strong.yellow{color:var(--yellow)}
+.btn.sm.teal, .btn.teal{background:var(--teal);color:#fff;border-color:transparent}

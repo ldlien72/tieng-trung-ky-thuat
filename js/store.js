@@ -17,7 +17,7 @@
       attempts:[],
       wordScores:{},
       skillHist:{phatam:[],tuvung:[],hoithoai:[],nghe:[],nguphap:[],viet:[],doc:[],nho:[]},
-      settings:{speed:0.9, dailyMin:15, role:'factory', srsNewPerDay:15, srsDecks:{textbook:true,hsk1:true}, focusDay:null, selectedDays:[]},
+      settings:{speed:0.9, dailyMin:15, role:'factory', srsNewPerDay:15, srsDecks:{textbook:true,hsk1:true}, focusDay:null, selectedDays:[], micSensitivity:'medium', micSilenceMs:2000},
       selfMode:false,
       srsCards:{},
       srsNewToday:{iso:'',n:0},
@@ -126,6 +126,18 @@
   }
   function setSpeed(v){
     const s=load(); s.settings.speed=v; save(s);
+  }
+  function micSettings(){
+    const s=load(); const st=s.settings||{};
+    const sil=Number(st.micSilenceMs);
+    const sens=(st.micSensitivity==='low'||st.micSensitivity==='high')?st.micSensitivity:'medium';
+    return {sensitivity:sens, silenceMs:isFinite(sil)?Math.max(1200,Math.min(4000,sil)):2000, preSpeechMs:8000, maxMs:18000};
+  }
+  function setMicSettings(partial){
+    const s=load(); s.settings=s.settings||{};
+    if(partial.sensitivity) s.settings.micSensitivity=partial.sensitivity;
+    if(partial.silenceMs!=null) s.settings.micSilenceMs=Math.max(1200,Math.min(4000,Number(partial.silenceMs)));
+    save(s);
   }
   function planDayNumber(){
     const start=new Date(2026,10,30);
@@ -314,6 +326,6 @@
     return Math.round(scores.reduce((a,b)=>a+b,0)/scores.length);
   }
 
-  w.HNStore={load,save,addXP,bumpStreak,recordAttempt,weakWords,skillAvg,markDay,markUnit,setPlacement,setSpeed,todayISO,planDayNumber,levelOf,focusDay,setFocusDay,selectedDays,setSelectedDays,toggleSelectedDay,recordDayPractice,dayStatus,dayScore,
+  w.HNStore={load,save,addXP,bumpStreak,recordAttempt,weakWords,skillAvg,markDay,markUnit,setPlacement,setSpeed,micSettings,setMicSettings,todayISO,planDayNumber,levelOf,focusDay,setFocusDay,selectedDays,setSelectedDays,toggleSelectedDay,recordDayPractice,dayStatus,dayScore,
     srsId,srsGetDecks,srsSetDeck,srsReview,srsIntroduce,srsDueCards,srsDueCount,srsNewRemaining,srsStats,srsResetNewCounterIfNeeded};
 })(window);

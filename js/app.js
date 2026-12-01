@@ -643,6 +643,21 @@
     return '<svg viewBox="0 0 220 220" width="220" height="220" style="max-width:100%">'+axis+
       '<polygon points="'+pts.map(p=>p.join(',')).join(' ')+'" fill="color-mix(in srgb, var(--violet) 30%, transparent)" stroke="var(--violet)" stroke-width="2"/></svg>';
   }
+
+  function micSettingsCard(s){
+    const mic=HNStore.micSettings?HNStore.micSettings():{sensitivity:'medium',silenceMs:2000};
+    const sens=mic.sensitivity||'medium';
+    const sil=mic.silenceMs||2000;
+    return '<div class="card" id="mic-cai"><h3>Micro &amp; phân tích giọng</h3>'+
+      '<p class="muted">Khử tiếng ồn, chỉ lấy dải giọng nói (khoảng 85–3500 Hz). Sau khi nhấn mic, máy đo ồn nền rồi chờ bạn mở lời (tối đa 8 giây). Thời gian nói được tính từ lúc có giọng. Nói xong hãy nhấn <strong>Kết thúc</strong>, hoặc im khoảng thời gian bên dưới để máy tự dừng. Nếu nói quá 18 giây, micro tự tắt — nhấn lại để nói tiếp.</p>'+
+      '<p>Độ nhạy (thấp = ít bắt tạp âm, cần nói rõ hơn)</p><div class="seg">'+
+      [['low','Thấp'],['medium','Vừa'],['high','Cao']].map(x=>'<button type="button" data-act="mic-sens" data-val="'+x[0]+'" class="'+(sens===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+
+      '</div>'+
+      '<p>Chờ khi đã im (sau khi có giọng)</p><div class="seg">'+
+      [[1500,'1,5 giây'],[2000,'2 giây'],[2500,'2,5 giây'],[3000,'3 giây']].map(x=>'<button type="button" data-act="mic-silence" data-ms="'+x[0]+'" class="'+(sil===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+
+      '</div>'+
+      '<p class="muted">Phân tích thanh điệu / ngữ điệu chạy ngay trên máy, chỉ là ước lượng.</p></div>';
+  }
   function viewProgress(){
     const s=HNStore.load();
     const extraSkills=[{key:'viet',label:'Viết',ic:'✍️'},{key:'doc',label:'Đọc',ic:'📖'},{key:'nho',label:'Nhớ TV',ic:'🃏'}];
@@ -664,7 +679,8 @@
       '<button type="button" data-act="theme-set" data-theme="light" class="'+(themeMode()==='light'?'on':'')+'">Sáng</button>'+
       '<button type="button" data-act="theme-set" data-theme="dark" class="'+(themeMode()==='dark'?'on':'')+'">Tối</button></div>'+
       '<label class="speed">Tốc độ đọc <input id="speed" type="range" min="0.5" max="1.2" step="0.05" value="'+((s.settings&&s.settings.speed)||0.9)+'">'+
-      '<span id="speedlab">'+Number((s.settings&&s.settings.speed)||0.9).toFixed(2)+'×</span></label></div>'+installHelp();
+      '<span id="speedlab">'+Number((s.settings&&s.settings.speed)||0.9).toFixed(2)+'×</span></label></div>'+
+      micSettingsCard(s)+installHelp();
   }
   function installHelp(){
     const canSW=isSecure() && typeof navigator!=='undefined' && 'serviceWorker' in navigator;
@@ -933,7 +949,13 @@
       render();
     } else if(act==='quiz-submit'){ quizGradeAndNext(); }
     else if(act==='quiz-retry'){ startQuiz(quizMem.id); render(); }
-    else if(act==='theme-set'){
+    else if(act==='mic-sens'){
+      if(HNStore.setMicSettings) HNStore.setMicSettings({sensitivity:t.getAttribute('data-val')});
+      render();
+    } else if(act==='mic-silence'){
+      if(HNStore.setMicSettings) HNStore.setMicSettings({silenceMs:parseInt(t.getAttribute('data-ms'),10)});
+      render();
+    } else if(act==='theme-set'){
       const s=HNStore.load(); s.settings=s.settings||{}; s.settings.theme=t.getAttribute('data-theme'); HNStore.save(s); applyTheme(); render();
     } else if(act==='install'){
       if(deferredPromptObj){ deferredPromptObj.prompt(); deferredPromptObj=null; }
