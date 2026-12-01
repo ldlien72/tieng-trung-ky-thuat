@@ -334,3 +334,7 @@ canvas.mic-meter{
 .skill-row strong.red{color:var(--red)}
 [data-theme="dark"] .skill-row strong.yellow,:root:not([data-theme="light"]) .skill-row strong.yellow{color:var(--yellow)}
 .btn.sm.teal, .btn.teal{background:var(--teal);color:#fff;border-color:transparent}
+
+.book-seg{margin-top:4px;flex-wrap:wrap}
+.book-seg button{font-size:13px;line-height:1.2;padding:8px 6px}
+.brand small#chrome-book{display:block;font-weight:600;opacity:.8}

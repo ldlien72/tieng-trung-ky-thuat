@@ -7,9 +7,33 @@
     {id:'hoithoai',key:'hoithoai',label:'Hội thoại', ic:'💬'},
     {id:'nguphap', key:'nguphap', label:'Ngữ pháp', ic:'🧩'}
   ];
-  const TEST_DAYS={7:'kt-tuan-1',14:'kt-tuan-2',21:'kt-tuan-3',29:'kt-cuoi'};
+  const TEST_DAYS_Q1={7:'kt-tuan-1',14:'kt-tuan-2',21:'kt-tuan-3',29:'kt-cuoi'};
   const D=()=>w.HN_DATA;
-  const QZ=()=>w.HN_QUIZZES||{};
+  const QZ=()=>Object.assign({}, w.HN_QUIZZES||{}, w.HN_QUIZZES_Q2||{}, (D()&&D().quizzes)||{});
+  function testDays(){ return (D()&&D().tests)|| (currentBk()==='q2'?{}:TEST_DAYS_Q1); }
+  function currentBk(){ return (w.HNStore&&HNStore.currentBook)?HNStore.currentBook():'q1'; }
+  function planN(){ return (w.HNStore&&HNStore.planLen)?HNStore.planLen():((D().plan||[]).length||30); }
+  function markedCount(){
+    const s=HNStore.load();
+    if(HNStore.isDayMarked){
+      let n=0; const N=planN();
+      for(let i=1;i<=N;i++) if(HNStore.isDayMarked(i)) n++;
+      return n;
+    }
+    return Object.keys(s.days||{}).filter(k=>s.days[k]).length;
+  }
+  function bookBar(){
+    if(!(w.HNBooks&&HNStore.currentBook)) return '';
+    const cur=currentBk();
+    const today=HNStore.todayISO();
+    const tip=today<'2026-12-30'
+      ? '<p class="muted">Hôm nay vẫn trong lịch Quyển 1 (đến 29/12). Quyển 2 mở tự do — kế hoạch 45 ngày bắt đầu 30/12/2026.</p>'
+      : '<p class="muted">Lịch gợi ý đã chuyển sang Quyển 2 (30/12/2026–12/02/2027). Quyển 1 vẫn mở để ôn.</p>';
+    return '<div class="seg book-seg">'+['q1','q2'].map(id=>{
+      const m=HNBooks.META[id];
+      return '<button type="button" data-act="book-set" data-val="'+id+'" class="'+(cur===id?'on':'')+'">'+m.short+' · '+m.lessonsHint+'</button>';
+    }).join('')+'</div>'+tip;
+  }
   const esc=s=>HNSpeech.esc(s);
   const lesson=n=>D().lessons[String(n)];
   const go=h=>{ location.hash = h.charAt(0)==='#'?h:('#'+h); };
@@ -114,6 +138,12 @@
     const streak=s.streak&&s.streak.count?s.streak.count:0;
     const el=document.getElementById('chrome-stats');
     if(el) el.textContent='🔥 '+streak+' · Lv.'+(s.level||1);
+    const bk=document.getElementById('chrome-book');
+    if(bk){
+      const m=(D()&&D().bookMeta)||{};
+      const n=planN();
+      bk.textContent=(m.short||'Hán ngữ')+' · '+n+' ngày · '+(m.lessonsHint||'');
+    }
     const hash=location.hash||'#/hom-nay';
     let tab='hom-nay';
     if(/luyen-noi|\/luyen$|\/luyen\/|danh-gia|hoi-thoai|unit|the|nha-may|nghe-luyen|\/viet|\/doc|\/nho|tu-luyen|bai-tap|de-tuan/.test(hash)) tab='luyen-noi';
@@ -313,7 +343,7 @@
     unitMem.skill=(SKILLS.find(s=>s.id===id)||{}).key||id;
     return unitMem;
   }
-  function unitKey(dayN,id){ return 'd'+dayN+'-'+id; }
+  function unitKey(dayN,id){ return (HNStore.unitKey)?HNStore.unitKey(dayN,id):('d'+dayN+'-'+id); }
 
 
   function skillLinks(){
@@ -331,8 +361,8 @@
     const {plan,lessons}=focusLessons(dayN);
     const p=plan||{};
     const s=HNStore.load();
-    const done=Object.keys(s.days||{}).filter(k=>s.days[k]).length;
-    const pct=Math.round(done/30*100);
+    const done=markedCount();
+    const pct=Math.round(done/planN()*100);
     const units=SKILLS.map(u=>{
       const rec=s.units[unitKey(dayN,u.id)];
       return '<a class="rowlink" href="#/unit/'+u.id+'/'+dayN+'"><div class="badge">'+u.ic+'</div><div class="grow"><strong>'+esc(u.label)+
@@ -346,18 +376,19 @@
     const place=s.placement
       ? '<a class="rowlink" href="#/danh-gia/ket-qua"><div class="badge">📍</div><div class="grow"><strong>Điểm đầu vào '+s.placement.score+'%</strong><span class="muted">Gợi ý từ Bài '+s.placement.startLesson+'</span></div></a>'
       : '<a class="rowlink" href="#/danh-gia"><div class="badge">📍</div><div class="grow"><strong>Làm bài đánh giá đầu vào</strong><span class="muted">16 mục, khoảng 5–8 phút — để máy chỉnh lộ trình</span></div></a>';
-    const tid=TEST_DAYS[dayN];
+    const tid=testDays()[dayN];
     const testBanner=tid?'<a class="rowlink" href="#/quiz/'+tid+'"><div class="badge">📝</div><div class="grow"><strong>Hôm nay có kiểm tra</strong><span class="muted">Mở đề trong ứng dụng, chấm tự động</span></div></a>':'';
-    const recBanner=dayN!==todayN?('<div class="notice">Bạn đang xem <strong>Ngày '+dayN+'</strong>. Gợi ý hôm nay là Ngày '+todayN+'. Không bị khóa — có thể quay lại hoặc học trước. <a href="#/ngay/'+todayN+'">Về ngày gợi ý</a> · <a href="#/chon-ngay">Chọn ngày</a></div>'):('<p class="muted">Hôm nay gợi ý Ngày '+todayN+'. Muốn ôn Ngày 1 hoặc học trước Ngày 3? <a href="#/chon-ngay">Chọn ngày tự do</a>.</p>');
-    return '<div class="hero"><h1>'+(dayN===todayN?'Hôm nay':'Đang học')+' · Ngày '+dayN+'/30</h1><p class="meta">'+esc(p.date_vi||'')+' ('+esc(p.wday||'')+')</p>'+
+    const recBanner=dayN!==todayN?('<div class="notice">Bạn đang xem <strong>Ngày '+dayN+'</strong>. Gợi ý hôm nay là Ngày '+todayN+'. Không bị khóa — có thể quay lại hoặc học trước. <a href="#/ngay/'+todayN+'">Về ngày gợi ý</a> · <a href="#/chon-ngay">Chọn ngày</a></div>'):('<p class="muted">Hôm nay gợi ý Ngày '+todayN+'. Muốn ôn ngày khác? <a href="#/chon-ngay">Chọn ngày tự do</a>.</p>');
+    const bm=D().bookMeta||{};
+    return '<div class="hero"><h1>'+(dayN===todayN?'Hôm nay':'Đang học')+' · Ngày '+dayN+'/'+planN()+'</h1>'+bookBar()+'<p class="meta">'+esc(bm.short||'')+' · '+esc(p.date_vi||'')+' ('+esc(p.wday||'')+')</p>'+
       '<p><strong>'+esc(p.title||'')+'</strong></p><p class="muted">'+esc(p.detail||'')+'</p>'+recBanner+
-      '<div class="progress"><span style="width:'+pct+'%"></span></div><p class="muted">'+done+'/30 ngày đã đánh dấu xong.</p>'+
+      '<div class="progress"><span style="width:'+pct+'%"></span></div><p class="muted">'+done+'/'+planN()+' ngày đã đánh dấu xong.</p>'+
       '<p style="margin-top:10px"><a class="btn sm" href="#/chon-ngay">Chọn ngày học</a> <a class="btn sm teal" href="#/bai-tap">Bài tập</a> <a class="btn sm ghost" href="#/tu-luyen">Tự luyện</a></p></div>'+
       place+testBanner+
       '<div class="card"><h3>Bài hôm nay</h3><div class="flex">'+(les||'<span class="muted">Ngày tổng kết — ôn chỗ yếu.</span>')+'</div>'+
-      '<p style="margin-top:10px"><a class="btn sm ghost" href="#/nho">Nhớ từ vựng</a> <a class="btn sm ghost" href="#/luyen-noi/the">Thẻ lật</a> <a class="btn sm ghost" href="#/ke-hoach">Kế hoạch 30 ngày</a></p></div>'+
+      '<p style="margin-top:10px"><a class="btn sm ghost" href="#/nho">Nhớ từ vựng</a> <a class="btn sm ghost" href="#/luyen-noi/the">Thẻ lật</a> <a class="btn sm ghost" href="#/ke-hoach">Kế hoạch '+planN()+' ngày</a></p></div>'+
       skillLinks()+      '<div class="card"><h3>Năm đơn vị luyện</h3><p class="muted">Khoảng 10–15 phút, phản hồi từng âm.</p>'+units+'</div>'+
-      '<label class="chk"><input type="checkbox" data-act="daydone" data-day="'+dayN+'" '+(s.days[String(dayN)]?'checked':'')+'> Đã hoàn thành ngày '+dayN+'</label>';
+      '<label class="chk"><input type="checkbox" data-act="daydone" data-day="'+dayN+'" '+((HNStore.isDayMarked?HNStore.isDayMarked(dayN):s.days[String(dayN)])?'checked':'')+'> Đã hoàn thành ngày '+dayN+'</label>';
   }
 
   const placeMem={i:0,results:[],_started:false,_lastScore:null};
@@ -557,14 +588,18 @@
       return '<a class="rowlink" href="#/quiz/'+id+'"><div class="badge">'+(extra||'📝')+'</div><div class="grow"><strong>'+esc(q.title)+
         '</strong><span class="muted">'+q.count+' câu · '+(sc?('Lần gần nhất '+sc.pct+'% ('+sc.at+')'):'Chấm tự động, làm lại không giới hạn')+'</span></div>'+mark+'</a>';
     }
-    return '<div class="hero"><h1>Kiểm tra & luyện tập</h1><p class="muted">Cùng đề với bản máy tính, hiển thị từng câu cho dễ bấm trên điện thoại.</p></div>'+
-      '<div class="card"><h3>Đề tuần và cuối khóa</h3>'+row('kt-tuan-1','W1')+row('kt-tuan-2','W2')+row('kt-tuan-3','W3')+row('kt-tuan-4','W4')+row('kt-cuoi','★')+'</div>'+
+    const weeks=(D().weeks||(currentBk()==='q2'?[]:[
+      {n:1,label:'Tuần 1 · Bài 1–3'},{n:2,label:'Tuần 2 · Bài 4–7'},{n:3,label:'Tuần 3 · Bài 8–11'},{n:4,label:'Tuần 4 · Bài 12–15'}
+    ]));
+    const official=Object.keys(testDays()).sort((a,b)=>Number(a)-Number(b)).map((d,i,arr)=>{
+      const id=testDays()[d];
+      return row(id, i===arr.length-1?'★':('W'+(i+1)));
+    }).join('') || (row('kt-tuan-1','W1')+row('kt-tuan-2','W2')+row('kt-tuan-3','W3')+row('kt-tuan-4','W4')+row('kt-cuoi','★'));
+    return '<div class="hero"><h1>Kiểm tra & luyện tập</h1>'+bookBar()+'<p class="muted">Đề theo quyển đang chọn. Chấm tự động, làm lại không giới hạn.</p></div>'+
+      '<div class="card"><h3>Đề tuần và cuối khóa</h3>'+official+'</div>'+
       '<div class="card"><h3>Luyện theo bài</h3>'+allLessonNums().map(n=>row('luyen-'+n, String(n))).join('')+'</div>'+
       '<div class="card"><h3>Đề luyện hỗn hợp theo tuần</h3><p class="muted">25 câu nhiều dạng (nghe, từ vựng, pinyin, xếp câu, đọc hiểu, nói) sinh từ bài của tuần.</p>'+
-      '<a class="rowlink" href="#/de-tuan/1"><div class="badge">1</div><div class="grow"><strong>Tuần 1 · Bài 1–3</strong></div></a>'+
-      '<a class="rowlink" href="#/de-tuan/2"><div class="badge">2</div><div class="grow"><strong>Tuần 2 · Bài 4–7</strong></div></a>'+
-      '<a class="rowlink" href="#/de-tuan/3"><div class="badge">3</div><div class="grow"><strong>Tuần 3 · Bài 8–11</strong></div></a>'+
-      '<a class="rowlink" href="#/de-tuan/4"><div class="badge">4</div><div class="grow"><strong>Tuần 4 · Bài 12–15</strong></div></a>'+
+      weeks.map(w0=>'<a class="rowlink" href="#/de-tuan/'+w0.n+'"><div class="badge">'+w0.n+'</div><div class="grow"><strong>'+esc(w0.label)+'</strong></div></a>').join('')+
       '<a class="btn ghost block" href="#/tu-luyen">Tự luyện không giới hạn</a></div>';
   }
 
@@ -666,12 +701,12 @@
       const v=avgs[k.key];
       return '<div class="skill-row"><span>'+k.ic+' '+esc(k.label)+'</span><div class="bar"><span style="width:'+(v||0)+'%"></span></div><strong>'+(v==null?'—':v+'%')+'</strong></div>';
     }).join('');
-    const done=Object.keys(s.days||{}).filter(k=>s.days[k]).length;
-    return '<div class="hero"><h1>Tiến độ</h1><p>🔥 Chuỗi '+(s.streak&&s.streak.count||0)+' ngày · ⭐ '+(s.xp||0)+' XP · Cấp '+(s.level||1)+'</p>'+
-      '<div class="progress"><span style="width:'+Math.round(done/30*100)+'%"></span></div><p class="muted">'+done+'/30 ngày trong kế hoạch.</p></div>'+
+    const done=markedCount();
+    return '<div class="hero"><h1>Tiến độ</h1>'+bookBar()+'<p>🔥 Chuỗi '+(s.streak&&s.streak.count||0)+' ngày · ⭐ '+(s.xp||0)+' XP · Cấp '+(s.level||1)+'</p>'+
+      '<div class="progress"><span style="width:'+Math.round(done/planN()*100)+'%"></span></div><p class="muted">'+done+'/'+planN()+' ngày trong kế hoạch '+esc((D().bookMeta&&D().bookMeta.short)||'')+'.</p></div>'+
       '<div class="card center">'+radarSVG(avgs)+bars+'</div>'+
       '<a class="rowlink" href="#/on-yeu"><div class="badge">🔁</div><div class="grow"><strong>Từ cần ôn (SRS)</strong></div></a>'+
-      '<a class="rowlink" href="#/ke-hoach"><div class="badge">📅</div><div class="grow"><strong>Kế hoạch 30 ngày</strong></div></a>'+
+      '<a class="rowlink" href="#/ke-hoach"><div class="badge">📅</div><div class="grow"><strong>Kế hoạch '+planN()+' ngày</strong></div></a>'+
       '<a class="rowlink" href="#/tu-dien"><div class="badge">📖</div><div class="grow"><strong>Từ điển giáo trình</strong></div></a>'+
       '<a class="rowlink" href="#/huong-dan"><div class="badge">ℹ️</div><div class="grow"><strong>Hướng dẫn & triết lý học</strong></div></a>'+
       '<div class="card"><h3>Giao diện</h3><div class="seg">'+
@@ -700,13 +735,14 @@
     const today=HNStore.planDayNumber();
     const rows=(D().plan||[]).map(p=>{
       const les=(p.lessons||[]).map(n=>'<a href="#/bai/'+n+'">Bài '+n+'</a>').join(', ');
-      const test=TEST_DAYS[p.n]?' · <a href="#/quiz/'+TEST_DAYS[p.n]+'">Đề</a>':'';
+      const test=testDays()[p.n]?' · <a href="#/quiz/'+testDays()[p.n]+'">Đề</a>':'';
       return '<div class="day '+(p.n===today?'today':'')+'"><div class="date">Ngày '+p.n+'<div class="muted">'+esc(p.date_vi)+'</div></div>'+
         '<div class="grow"><strong>'+esc(p.title)+'</strong><div class="muted">'+esc(p.detail)+'</div><div>'+les+test+'</div>'+
-        '<label class="chk"><input type="checkbox" data-act="daydone" data-day="'+p.n+'" '+(s.days[String(p.n)]?'checked':'')+'> Xong</label></div></div>';
+        '<label class="chk"><input type="checkbox" data-act="daydone" data-day="'+p.n+'" '+((HNStore.isDayMarked?HNStore.isDayMarked(p.n):s.days[String(p.n)])?'checked':'')+'> Xong</label></div></div>';
     }).join('');
-    return '<p class="crumbs"><a href="#/tien-do">← Tiến độ</a></p><div class="hero"><h1>Kế hoạch 30 ngày</h1>'+
-      '<p class="meta">30/11/2026 – 29/12/2026 · 15 bài Quyển thượng</p></div><div class="card">'+rows+'</div>';
+    const bm=D().bookMeta||{};
+    return '<p class="crumbs"><a href="#/tien-do">← Tiến độ</a></p><div class="hero"><h1>Kế hoạch '+planN()+' ngày</h1>'+bookBar()+
+      '<p class="meta">'+(bm.startVi||'')+' – '+(bm.endVi||'')+' · '+esc(bm.label||'')+' · '+esc(bm.lessonsHint||'')+'</p></div><div class="card">'+rows+'</div>';
   }
   function viewWeak(){
     const ws=HNStore.weakWords(30);
@@ -770,9 +806,16 @@
       '<li><strong>Tiếp cận được</strong>: chạy trên máy, tự chấm khi không có micro.</li></ol></section>';
   }
 
+  function maybeSwitchBook(parts){
+    if(!(w.HNBooks&&HNStore.setBook)) return;
+    let need=null;
+    if(parts[0]==='bai' && parts[1]) need=HNBooks.bookOfLesson(parseInt(parts[1],10));
+    if(need && need!==HNStore.currentBook()){ HNStore.setBook(need); }
+  }
   function render(){
     const raw=(location.hash||'#/hom-nay').replace(/^#/,'');
     const parts=raw.split('/').filter(Boolean);
+    maybeSwitchBook(parts);
     const root=document.getElementById('app');
     if(!root) return;
     const a=parts[0]||'hom-nay';
@@ -795,7 +838,7 @@
       else if(a==='quiz' && b) html=viewQuiz(b);
       else if(a==='tien-do') html=viewProgress();
       else if(a==='chon-ngay'||a==='ngay'||a==='tu-luyen'||a==='bai-tap'||a==='de-tuan') html=(w.HNPractice&&HNPractice.viewFor)?HNPractice.viewFor(a,b):'<p>Đang tải…</p>';
-      else if(a==='ke-hoach') html=(w.HNPractice&&HNPractice.viewPicker)?HNPractice.viewPicker():viewPlan();
+      else if(a==='ke-hoach') html=viewPlan();
       else if(a==='on-yeu') html=viewWeak();
       else if(a==='tu-dien') html=viewDict();
       else if(a==='nha-may') html=viewFactory();
@@ -891,11 +934,14 @@
     if(act==='self'){
       const card=t.closest('.speak-card'); const sc=parseInt(t.getAttribute('data-score'),10);
       if(card) applySelf(card, sc, lastMeta);
+    } else if(act==='book-set'){
+      const id=t.getAttribute('data-val');
+      if(HNStore.setBook) HNStore.setBook(id);
+      if(w.HNBooks) HNBooks.apply(id);
+      render();
     } else if(act==='daydone'){
       const n=t.getAttribute('data-day');
-      const s=HNStore.load();
-      if(t.checked) HNStore.markDay(n);
-      else { delete s.days[String(n)]; HNStore.save(s); }
+      if(HNStore.markDay) HNStore.markDay(n, !!t.checked);
       refreshChrome();
     } else if(act==='unit-next'){
       const it=unitMem.items[unitMem.i];

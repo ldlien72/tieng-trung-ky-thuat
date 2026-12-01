@@ -191,6 +191,15 @@
     w.location.hash='#/bai-tap/lam';
   }
 
+  function bookBar(){
+    if(!(w.HNBooks&&HNStore.currentBook)) return '';
+    const cur=HNStore.currentBook();
+    return '<div class="seg book-seg">'+['q1','q2'].map(id=>{
+      const m=HNBooks.META[id];
+      return '<button type="button" data-act="book-set" data-val="'+id+'" class="'+(cur===id?'on':'')+'">'+m.short+' · '+m.lessonsHint+'</button>';
+    }).join('')+'</div>';
+  }
+  function planN(){ return (w.HNStore&&HNStore.planLen)?HNStore.planLen():((D().plan||[]).length||30); }
   function crumbs(cur){
     return '<p class="crumbs"><a href="#/hom-nay">← Hôm nay</a> · <a href="#/chon-ngay">Chọn ngày</a>'+(cur?(' · '+cur):'')+'</p>';
   }
@@ -226,8 +235,11 @@
       '<a class="btn teal block" href="#/tu-luyen">Tự luyện các ngày đã chọn</a>'+
       '<button type="button" class="btn ghost block" data-act="pr-clear-sel">Bỏ chọn hết</button></div></div>'):
       '<p class="muted">Chọn một hoặc nhiều ngày (ví dụ Ngày 1 và Ngày 3) rồi mở bài tập / tự luyện. Hoặc bấm vào ô ngày để học đúng ngày đó. Không bị khóa theo hôm nay.</p>';
+    const meta=(D().bookMeta)||{};
+    const range=(meta.startVi&&meta.endVi)?(meta.startVi+'–'+meta.endVi):'';
     return crumbs()+'<div class="hero"><h1>Chọn ngày học</h1>'+
-      '<p>Kế hoạch 30/11–29/12/2026. Hôm nay gợi ý <strong>Ngày '+today+'</strong>, bạn đang xem <strong>Ngày '+focus+'</strong>. Có thể ôn ngày cũ hoặc học trước ngày sau.</p></div>'+
+      bookBar()+
+      '<p>'+(range?('Kế hoạch '+range+'. '):'')+'Hôm nay gợi ý <strong>Ngày '+today+'</strong>, bạn đang xem <strong>Ngày '+focus+'</strong>. Có thể ôn ngày cũ hoặc học trước ngày sau.</p></div>'+
       bar+'<div class="day-grid">'+cells+'</div>';
   }
 
@@ -241,10 +253,10 @@
     const les=(p.lessons||[]).map(x=>'<a class="btn sm ghost" href="#/bai/'+x+'">Bài '+x+' <span class="zh">'+(lesson(x)?esc(lesson(x).title_zh):'')+'</span></a>').join('');
     const SK=[{id:'phatam',ic:'🗣️',label:'Phát âm'},{id:'tuvung',ic:'📘',label:'Từ vựng'},{id:'nghe',ic:'👂',label:'Nghe'},{id:'hoithoai',ic:'💬',label:'Hội thoại'},{id:'nguphap',ic:'🧩',label:'Ngữ pháp'}];
     const units=SK.map(u=>{
-      const rec=(HNStore.load().units||{})['d'+n+'-'+u.id];
+      const rec=(HNStore.load().units||{})[(HNStore.unitKey?HNStore.unitKey(n,u.id):('d'+n+'-'+u.id))];
       return '<a class="rowlink" href="#/unit/'+u.id+'/'+n+'"><div class="badge">'+u.ic+'</div><div class="grow"><strong>'+esc(u.label)+'</strong><span class="muted">'+(rec?('Đã luyện · '+rec.score+'%'):'Chưa làm')+'</span></div></a>';
     }).join('');
-    return crumbs('Ngày '+n)+'<div class="hero"><h1>Ngày '+n+'/30</h1>'+
+    return crumbs('Ngày '+n)+'<div class="hero"><h1>Ngày '+n+'/'+planN()+'</h1>'+
       '<p class="meta">'+esc(p.date_vi||'')+' ('+esc(p.wday||'')+')'+(n===today?' · gợi ý hôm nay':'')+'</p>'+
       '<p><strong>'+esc(p.title||'')+'</strong></p><p class="muted">'+esc(p.detail||'')+'</p>'+
       statusLabel(stt,sc)+'</div>'+
@@ -253,7 +265,7 @@
       '<button type="button" class="btn block" data-act="pr-start-day" data-day="'+n+'" data-count="30">Làm 30 câu bài tập</button>'+
       '<a class="btn ghost block" href="#/tu-luyen">Tự luyện (chọn dạng & số câu)</a></div>'+
       '<div class="card"><h3>Năm đơn vị luyện nói</h3>'+units+'</div>'+
-      '<label class="chk"><input type="checkbox" data-act="daydone" data-day="'+n+'" '+(HNStore.load().days[String(n)]?'checked':'')+'> Đã hoàn thành ngày '+n+'</label>';
+      '<label class="chk"><input type="checkbox" data-act="daydone" data-day="'+n+'" '+((HNStore.isDayMarked?HNStore.isDayMarked(n):HNStore.load().days[String(n)])?'checked':'')+'> Đã hoàn thành ngày '+n+'</label>';
   }
 
   function viewTuLuyen(){
@@ -279,16 +291,17 @@
       '<label class="chk"><input type="checkbox" data-act="pr-hsk" '+(st.includeHsk?'checked':'')+'> Thêm từ HSK 1 (bổ sung)</label>'+
       '<button type="button" class="btn block" data-act="pr-start-tu">Bắt đầu tự luyện</button></div>'+
       '<div class="card"><h3>Đề luyện theo tuần</h3>'+
-      '<a class="rowlink" href="#/de-tuan/1"><div class="badge">1</div><div class="grow"><strong>Tuần 1 · Bài 1–3</strong><span class="muted">25 câu hỗn hợp</span></div></a>'+
-      '<a class="rowlink" href="#/de-tuan/2"><div class="badge">2</div><div class="grow"><strong>Tuần 2 · Bài 4–7</strong><span class="muted">25 câu hỗn hợp</span></div></a>'+
-      '<a class="rowlink" href="#/de-tuan/3"><div class="badge">3</div><div class="grow"><strong>Tuần 3 · Bài 8–11</strong><span class="muted">25 câu hỗn hợp</span></div></a>'+
-      '<a class="rowlink" href="#/de-tuan/4"><div class="badge">4</div><div class="grow"><strong>Tuần 4 · Bài 12–15</strong><span class="muted">25 câu hỗn hợp</span></div></a></div>';
+      (D().weeks||[{n:1,label:'Tuần 1'},{n:2,label:'Tuần 2'},{n:3,label:'Tuần 3'},{n:4,label:'Tuần 4'}]).map(w0=>
+        '<a class="rowlink" href="#/de-tuan/'+w0.n+'"><div class="badge">'+w0.n+'</div><div class="grow"><strong>'+esc(w0.label)+'</strong><span class="muted">25 câu hỗn hợp</span></div></a>'
+      ).join('')+'</div>';
   }
 
   function viewWeekly(week){
     week=parseInt(week,10)||1;
+    const weeks=D().weeks||[];
+    const fromData=weeks.find(w0=>Number(w0.n)===week);
     const map={1:[1,2,3,4,5,6,7],2:[8,9,10,11,12,13,14],3:[15,16,17,18,19,20,21],4:[22,23,24,25,26,27,28]};
-    const days=map[week]||map[1];
+    const days=(fromData&&fromData.days)||map[week]||map[1];
     startSession({days, typ:'mix', count:25, title:'Đề luyện tuần '+week, mode:'weekly', includeHsk:false});
     return '<p class="muted">Đang mở đề tuần '+week+'…</p>';
   }
