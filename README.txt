@@ -32,3 +32,10 @@ Tính năng luyện (bản mới)
 - Hội thoại đối đáp: tình huống rẽ nhánh (chào hỏi, mua sắm, nhà máy…), nói hoặc gõ, góp ý văn nói / lịch sự.
 
 Tiến độ lưu cùng khóa hanngu1_elsa_v1 (không mất chuỗi/XP cũ).
+
+Cập nhật luyện nói
+------------------
+Micro kiểu ELSA: nhấn một lần để nói, nói xong máy tự dừng (hoặc nhấn lần nữa).
+Có thể nghe lại giọng mình, nghe mẫu, và bấm Thử lại.
+Chọn ngày: mở mục Chọn ngày học — ôn Ngày 1, học trước Ngày 3, hoặc chọn nhiều ngày cùng lúc.
+Tự luyện: chọn dạng bài và 10/20/50 câu, có thể luyện liên tục.

@@ -17,10 +17,11 @@
       attempts:[],
       wordScores:{},
       skillHist:{phatam:[],tuvung:[],hoithoai:[],nghe:[],nguphap:[],viet:[],doc:[],nho:[]},
-      settings:{speed:0.9, dailyMin:15, role:'factory', srsNewPerDay:15, srsDecks:{textbook:true,hsk1:true}},
+      settings:{speed:0.9, dailyMin:15, role:'factory', srsNewPerDay:15, srsDecks:{textbook:true,hsk1:true}, focusDay:null, selectedDays:[]},
       selfMode:false,
       srsCards:{},
-      srsNewToday:{iso:'',n:0}
+      srsNewToday:{iso:'',n:0},
+      dayPractice:{}
     };
   }
   function load(){
@@ -41,6 +42,8 @@
     s.settings.srsDecks=Object.assign({textbook:true,hsk1:true}, s.settings.srsDecks||{});
     s.srsCards=s.srsCards||{};
     s.srsNewToday=s.srsNewToday||{iso:'',n:0};
+    s.dayPractice=s.dayPractice||{};
+    if(!Array.isArray(s.settings.selectedDays)) s.settings.selectedDays=[];
     return s;
   }
   function save(s){ localStorage.setItem(KEY,JSON.stringify(s)); }
@@ -247,6 +250,70 @@
     if(s.srsNewToday.iso!==today){ s.srsNewToday={iso:today,n:0}; save(s); }
   }
 
-  w.HNStore={load,save,addXP,bumpStreak,recordAttempt,weakWords,skillAvg,markDay,markUnit,setPlacement,setSpeed,todayISO,planDayNumber,levelOf,
+
+  function focusDay(){
+    const s=load();
+    const f=s.settings&&s.settings.focusDay;
+    if(f>=1 && f<=30) return Number(f);
+    return planDayNumber();
+  }
+  function setFocusDay(n){
+    const s=load();
+    s.settings=s.settings||{};
+    s.settings.focusDay=(n==null||n==='')?null:Number(n);
+    save(s);
+  }
+  function selectedDays(){
+    const s=load();
+    const a=s.settings&&s.settings.selectedDays;
+    return Array.isArray(a)?a.map(Number).filter(n=>n>=1&&n<=30).sort((x,y)=>x-y):[];
+  }
+  function setSelectedDays(arr){
+    const s=load();
+    s.settings=s.settings||{};
+    s.settings.selectedDays=[...new Set((arr||[]).map(Number).filter(n=>n>=1&&n<=30))].sort((a,b)=>a-b);
+    save(s);
+  }
+  function toggleSelectedDay(n){
+    n=Number(n);
+    const cur=selectedDays();
+    const i=cur.indexOf(n);
+    if(i>=0) cur.splice(i,1); else cur.push(n);
+    setSelectedDays(cur);
+    return selectedDays();
+  }
+  function recordDayPractice(day, score, nItems){
+    const s=load();
+    s.dayPractice=s.dayPractice||{};
+    const key=String(day);
+    const cur=s.dayPractice[key]||{last:0,best:0,n:0,sessions:0,at:null};
+    cur.last=score;
+    cur.best=Math.max(cur.best||0, score);
+    cur.n=(cur.n||0)+(nItems||0);
+    cur.sessions=(cur.sessions||0)+1;
+    cur.at=todayISO();
+    s.dayPractice[key]=cur;
+    save(s);
+    return cur;
+  }
+  function dayStatus(n){
+    const s=load();
+    if(s.days&&s.days[String(n)]) return 'done';
+    const hasUnit=Object.keys(s.units||{}).some(k=>k.indexOf('d'+n+'-')===0);
+    const pr=s.dayPractice&&s.dayPractice[String(n)];
+    if(hasUnit||(pr&&pr.sessions)) return 'progress';
+    return 'new';
+  }
+  function dayScore(n){
+    const s=load();
+    const units=Object.keys(s.units||{}).filter(k=>k.indexOf('d'+n+'-')===0).map(k=>s.units[k]);
+    const pr=s.dayPractice&&s.dayPractice[String(n)];
+    const scores=units.map(u=>u&&u.score).filter(v=>typeof v==='number');
+    if(pr && typeof pr.best==='number') scores.push(pr.best);
+    if(!scores.length) return null;
+    return Math.round(scores.reduce((a,b)=>a+b,0)/scores.length);
+  }
+
+  w.HNStore={load,save,addXP,bumpStreak,recordAttempt,weakWords,skillAvg,markDay,markUnit,setPlacement,setSpeed,todayISO,planDayNumber,levelOf,focusDay,setFocusDay,selectedDays,setSelectedDays,toggleSelectedDay,recordDayPractice,dayStatus,dayScore,
     srsId,srsGetDecks,srsSetDeck,srsReview,srsIntroduce,srsDueCards,srsDueCount,srsNewRemaining,srsStats,srsResetNewCounterIfNeeded};
 })(window);

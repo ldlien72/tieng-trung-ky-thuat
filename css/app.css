@@ -268,3 +268,41 @@ label.speed input{flex:1;accent-color:var(--violet)}
   .srs-grades{grid-template-columns:1fr 1fr}
   .rd-w{font-size:1.15rem}
 }
+
+/* --- v3 mic + day picker + practice --- */
+.mic-wrap{position:relative}
+.mic-rings{position:absolute;inset:auto;width:96px;height:96px;top:0;pointer-events:none}
+.mic-rings i{position:absolute;inset:0;border-radius:50%;border:2px solid color-mix(in srgb,var(--mic) 45%,transparent);opacity:0}
+.speak-card[data-mic="listening"] .mic-rings i{animation:micring 1.6s ease-out infinite}
+.speak-card[data-mic="listening"] .mic-rings i:nth-child(2){animation-delay:.5s}
+@keyframes micring{
+  0%{transform:scale(.85);opacity:.7}
+  100%{transform:scale(1.55);opacity:0}
+}
+.mic-btn{touch-action:manipulation;position:relative;z-index:1}
+.mic-btn.scoring{background:var(--violet);animation:none}
+.mic-live{min-height:1.2em;margin-top:6px;font-size:.95rem}
+.day-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 20px}
+.day-cell{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:6px 4px 8px;display:flex;flex-direction:column;gap:4px;box-shadow:var(--shadow);min-width:0}
+.day-cell.today{box-shadow:0 0 0 2px var(--violet)}
+.day-cell.focus{border-color:var(--violet)}
+.day-cell.done{background:color-mix(in srgb,var(--green-bg) 70%,var(--paper))}
+.day-cell.progress{background:color-mix(in srgb,var(--yellow-bg) 60%,var(--paper))}
+.day-cell.sel{outline:2px solid var(--violet)}
+.day-main{appearance:none;border:0;background:transparent;color:inherit;text-align:center;padding:4px 2px;cursor:pointer;width:100%;min-height:64px}
+.day-main strong{display:block;font-size:.82rem;white-space:nowrap}
+.day-main .muted{display:block;font-size:.68rem}
+.day-main .mini{display:block;font-size:.62rem;color:var(--violet);font-weight:700}
+.day-check{font-size:.68rem;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:4px}
+.day-check input{width:16px;height:16px}
+.sel-bar{position:sticky;bottom:calc(var(--tabh) + 8px);z-index:5}
+.match-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.match-grid .qopt{width:100%}
+.typ-wrap{gap:8px}
+.typ-wrap .chipbtn.on{background:var(--violet);color:#fff;border-color:var(--violet)}
+.chipbtn.on{background:var(--violet);color:#fff}
+@media (min-width:480px){
+  .day-grid{grid-template-columns:repeat(5,1fr)}
+}
+.day-cell .tag{font-size:.62rem;padding:1px 5px;display:inline-block;margin-top:2px}
+

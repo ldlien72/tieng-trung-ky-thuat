@@ -116,7 +116,7 @@
     if(el) el.textContent='🔥 '+streak+' · Lv.'+(s.level||1);
     const hash=location.hash||'#/hom-nay';
     let tab='hom-nay';
-    if(/luyen-noi|\/luyen$|\/luyen\/|danh-gia|hoi-thoai|unit|the|nha-may|nghe-luyen|\/viet|\/doc|\/nho/.test(hash)) tab='luyen-noi';
+    if(/luyen-noi|\/luyen$|\/luyen\/|danh-gia|hoi-thoai|unit|the|nha-may|nghe-luyen|\/viet|\/doc|\/nho|tu-luyen|bai-tap|de-tuan/.test(hash)) tab='luyen-noi';
     else if(/bai-hoc|bai\//.test(hash)) tab='bai-hoc';
     else if(/kiem-tra|quiz/.test(hash)) tab='kiem-tra';
     else if(/tien-do|ke-hoach|huong-dan|on-yeu|tu-dien/.test(hash)) tab='tien-do';
@@ -142,22 +142,17 @@
       '<button type="button" class="btn sm ghost" data-act="self" data-score="40">Cần luyện 40</button></div>';
   }
   function speakStage(zh,py,vi){
-    const pinyin=py||HNSpeech.pinyinLine(zh);
-    return '<div class="speak-stage speak-card" data-zh="'+esc(zh)+'" data-py="'+esc(pinyin)+'">'+
-      '<div class="target zh">'+esc(zh)+'</div>'+
-      '<div class="tpy">'+esc(pinyin)+'</div>'+
-      (vi?'<p class="muted">'+esc(vi)+'</p>':'')+
-      '<div class="flex" style="justify-content:center;margin-top:6px">'+HNSpeech.playBtn(zh,'Nghe mẫu')+'</div>'+
-      '<div class="mic-wrap"><button type="button" class="mic-btn" data-act="mic-hold" aria-label="Nhấn giữ để nói">🎤</button>'+
-      '<div class="mic-hint">Nhấn giữ để nói · thả tay để chấm</div></div>'+
-      '<div class="legend"><span><i class="g"></i>Đúng</span><span><i class="y"></i>Sai thanh / gần</span><span><i class="r"></i>Chưa khớp</span></div>'+
-      '<div class="result-slot"></div></div>';
+    return HNSpeech.speakCardHTML(zh,py,vi);
   }
 
   let lastMeta={skill:'phatam',kind:'speak'};
-  function applyResult(card, result, meta){
+  function applyMicResult(card, result, audioUrl){
+    applyResult(card, result, lastMeta, audioUrl);
+  }
+  function applyResult(card, result, meta, audioUrl){
     const slot=card.querySelector('.result-slot');
-    if(slot) slot.innerHTML=HNSpeech.renderScore(result)+selfBtns();
+    if(slot) slot.innerHTML=HNSpeech.renderScore(result,{audioUrl:audioUrl})+selfBtns();
+    try{ card.dispatchEvent(new CustomEvent('hn-score',{bubbles:true,detail:{score:result.overall,result:result,audioUrl:audioUrl}})); }catch(e){}
     const words=(result.syls||[]).map(s=>({hanzi:s.ch,score:s.score}));
     if(result.target&&result.target.length>1) words.push({hanzi:HNSpeech.onlyHan(result.target),score:result.overall});
     HNStore.recordAttempt({skill:(card.getAttribute('data-skill'))||(meta&&meta.skill)||'phatam',score:result.overall,kind:(card.getAttribute('data-kind'))||(meta&&meta.kind)||'speak',words,target:result.target,recognized:result.recognized});
@@ -250,7 +245,7 @@
     pick(vocabOf(lessons,false).filter(v=>HNSpeech.onlyHan(v.hanzi).length<=2),4).forEach(v=>{
       items.push({kind:'speak',skill:'phatam',zh:v.hanzi,py:v.py,vi:v.vi});
     });
-    return items.slice(0, pers.phoneticsHeavy?12:8);
+    return items.slice(0, pers.phoneticsHeavy?18:14);
   }
   function itemsTuvung(lessons){
     const weak=HNStore.weakWords(6);
@@ -264,26 +259,30 @@
       if(items.some(it=>it.zh===v.hanzi)) return;
       items.push({kind:'speak',skill:'tuvung',zh:v.hanzi,py:v.py,vi:(v.bonus?'[bổ sung] ':'')+v.vi});
     });
-    pick(pool,3).forEach(v=>{
+    pick(pool,8).forEach(v=>{
       const opts=shuffle([v.vi].concat(pick(pool.filter(x=>x.hanzi!==v.hanzi),3).map(x=>x.vi))).slice(0,4);
       items.push({kind:'mc',skill:'tuvung',prompt:'Nghĩa của <span class="zh hanzi">'+esc(v.hanzi)+'</span> <span class="py">'+esc(v.py)+'</span>?',answer:v.vi,options:opts,words:[{hanzi:v.hanzi}]});
     });
-    return items.slice(0,12);
+    pick(pool.filter(v=>v.vi),6).forEach(v=>{
+      const opts=shuffle([v.hanzi].concat(pick(pool.filter(x=>x.hanzi!==v.hanzi),3).map(x=>x.hanzi))).slice(0,4);
+      items.push({kind:'mc',skill:'tuvung',prompt:'“'+esc(v.vi)+'” là chữ nào?',answer:v.hanzi,options:opts,words:[{hanzi:v.hanzi}]});
+    });
+    return items.slice(0,20);
   }
   function itemsNghe(lessons){
     const pool=linesOf(lessons).length?linesOf(lessons):linesOf([1,2,3]);
-    const items=pick(pool,7).map(ln=>{
+    const items=pick(pool,12).map(ln=>{
       const options=shuffle([ln.vi].concat(pick(pool.filter(x=>x.zh!==ln.zh),3).map(x=>x.vi))).slice(0,4);
       return {kind:'listen-mc',skill:'nghe',zh:ln.zh,py:ln.py,vi:ln.vi,prompt:'Nghe rồi chọn nghĩa đúng.',answer:ln.vi,options,words:[{hanzi:HNSpeech.onlyHan(ln.zh)}]};
     });
-    pick(pool,2).forEach(ln=>items.push({kind:'speak',skill:'nghe',zh:ln.zh,py:ln.py,vi:'Nghe và nói lại: '+ln.vi}));
-    return items;
+    pick(pool,6).forEach(ln=>items.push({kind:'speak',skill:'nghe',zh:ln.zh,py:ln.py,vi:'Nghe và nói lại: '+ln.vi}));
+    return items.slice(0,18);
   }
   function itemsHoithoai(lessons){
     const L=lesson(lessons[0])||lesson(1);
     const dlg=(L.dialogues||[])[0]||{lines:[],title:'课文'};
     const items=[{kind:'info',skill:'hoithoai',html:'<p>Đóng vai hội thoại <strong>'+esc(dlg.title||L.title_zh)+'</strong> (Bài '+L.n+').</p><a class="btn block" href="#/hoi-thoai/'+L.n+'">Mở chế độ đóng vai</a>'}];
-    (dlg.lines||[]).slice(0,8).forEach(ln=>items.push({kind:'speak',skill:'hoithoai',zh:ln.zh,py:ln.py,vi:(ln.who?ln.who+' — ':'')+ln.vi}));
+    (dlg.lines||[]).forEach(ln=>items.push({kind:'speak',skill:'hoithoai',zh:ln.zh,py:ln.py,vi:(ln.who?ln.who+' — ':'')+ln.vi}));
     return items;
   }
   function itemsNguphap(lessons){
@@ -302,7 +301,7 @@
         items.push({kind:'speak',skill:'nguphap',zh:row[0],py:row[1],vi:row[2]+' — tiếng Hán trên lớp'});
       });
     }
-    return items.slice(0,12);
+    return items.slice(0,18);
   }
   const BUILDERS={phatam:itemsPhatam,tuvung:itemsTuvung,nghe:itemsNghe,hoithoai:itemsHoithoai,nguphap:itemsNguphap};
   const unitMem={day:0,id:'',items:[],i:0,scores:[]};
@@ -327,7 +326,8 @@
       '<a class="rowlink" href="#/hoi-thoai-tn"><div class="badge">💬</div><div class="grow"><strong>Hội thoại đối đáp</strong><span class="muted">Tình huống rẽ nhánh, văn nói tự nhiên</span></div></a></div>';
   }
   function viewHome(){
-    const dayN=HNStore.planDayNumber();
+    const todayN=HNStore.planDayNumber();
+    const dayN=HNStore.focusDay?HNStore.focusDay():todayN;
     const {plan,lessons}=focusLessons(dayN);
     const p=plan||{};
     const s=HNStore.load();
@@ -348,9 +348,11 @@
       : '<a class="rowlink" href="#/danh-gia"><div class="badge">📍</div><div class="grow"><strong>Làm bài đánh giá đầu vào</strong><span class="muted">16 mục, khoảng 5–8 phút — để máy chỉnh lộ trình</span></div></a>';
     const tid=TEST_DAYS[dayN];
     const testBanner=tid?'<a class="rowlink" href="#/quiz/'+tid+'"><div class="badge">📝</div><div class="grow"><strong>Hôm nay có kiểm tra</strong><span class="muted">Mở đề trong ứng dụng, chấm tự động</span></div></a>':'';
-    return '<div class="hero"><h1>Hôm nay · Ngày '+dayN+'/30</h1><p class="meta">'+esc(p.date_vi||'')+' ('+esc(p.wday||'')+')</p>'+
-      '<p><strong>'+esc(p.title||'')+'</strong></p><p class="muted">'+esc(p.detail||'')+'</p>'+
-      '<div class="progress"><span style="width:'+pct+'%"></span></div><p class="muted">'+done+'/30 ngày đã đánh dấu xong.</p></div>'+
+    const recBanner=dayN!==todayN?('<div class="notice">Bạn đang xem <strong>Ngày '+dayN+'</strong>. Gợi ý hôm nay là Ngày '+todayN+'. Không bị khóa — có thể quay lại hoặc học trước. <a href="#/ngay/'+todayN+'">Về ngày gợi ý</a> · <a href="#/chon-ngay">Chọn ngày</a></div>'):('<p class="muted">Hôm nay gợi ý Ngày '+todayN+'. Muốn ôn Ngày 1 hoặc học trước Ngày 3? <a href="#/chon-ngay">Chọn ngày tự do</a>.</p>');
+    return '<div class="hero"><h1>'+(dayN===todayN?'Hôm nay':'Đang học')+' · Ngày '+dayN+'/30</h1><p class="meta">'+esc(p.date_vi||'')+' ('+esc(p.wday||'')+')</p>'+
+      '<p><strong>'+esc(p.title||'')+'</strong></p><p class="muted">'+esc(p.detail||'')+'</p>'+recBanner+
+      '<div class="progress"><span style="width:'+pct+'%"></span></div><p class="muted">'+done+'/30 ngày đã đánh dấu xong.</p>'+
+      '<p style="margin-top:10px"><a class="btn sm" href="#/chon-ngay">Chọn ngày học</a> <a class="btn sm teal" href="#/bai-tap">Bài tập</a> <a class="btn sm ghost" href="#/tu-luyen">Tự luyện</a></p></div>'+
       place+testBanner+
       '<div class="card"><h3>Bài hôm nay</h3><div class="flex">'+(les||'<span class="muted">Ngày tổng kết — ôn chỗ yếu.</span>')+'</div>'+
       '<p style="margin-top:10px"><a class="btn sm ghost" href="#/nho">Nhớ từ vựng</a> <a class="btn sm ghost" href="#/luyen-noi/the">Thẻ lật</a> <a class="btn sm ghost" href="#/ke-hoach">Kế hoạch 30 ngày</a></p></div>'+
@@ -557,7 +559,13 @@
     }
     return '<div class="hero"><h1>Kiểm tra & luyện tập</h1><p class="muted">Cùng đề với bản máy tính, hiển thị từng câu cho dễ bấm trên điện thoại.</p></div>'+
       '<div class="card"><h3>Đề tuần và cuối khóa</h3>'+row('kt-tuan-1','W1')+row('kt-tuan-2','W2')+row('kt-tuan-3','W3')+row('kt-tuan-4','W4')+row('kt-cuoi','★')+'</div>'+
-      '<div class="card"><h3>Luyện theo bài</h3>'+allLessonNums().map(n=>row('luyen-'+n, String(n))).join('')+'</div>';
+      '<div class="card"><h3>Luyện theo bài</h3>'+allLessonNums().map(n=>row('luyen-'+n, String(n))).join('')+'</div>'+
+      '<div class="card"><h3>Đề luyện hỗn hợp theo tuần</h3><p class="muted">25 câu nhiều dạng (nghe, từ vựng, pinyin, xếp câu, đọc hiểu, nói) sinh từ bài của tuần.</p>'+
+      '<a class="rowlink" href="#/de-tuan/1"><div class="badge">1</div><div class="grow"><strong>Tuần 1 · Bài 1–3</strong></div></a>'+
+      '<a class="rowlink" href="#/de-tuan/2"><div class="badge">2</div><div class="grow"><strong>Tuần 2 · Bài 4–7</strong></div></a>'+
+      '<a class="rowlink" href="#/de-tuan/3"><div class="badge">3</div><div class="grow"><strong>Tuần 3 · Bài 8–11</strong></div></a>'+
+      '<a class="rowlink" href="#/de-tuan/4"><div class="badge">4</div><div class="grow"><strong>Tuần 4 · Bài 12–15</strong></div></a>'+
+      '<a class="btn ghost block" href="#/tu-luyen">Tự luyện không giới hạn</a></div>';
   }
 
   const quizMem={id:null,i:0,picked:null,answers:[],questions:null};
@@ -762,7 +770,7 @@
       else if(a==='nghe-luyen'||a==='viet'||a==='doc'||a==='nho'||a==='hoi-thoai-tn') html=(w.HNSkills&&HNSkills.viewFor)?HNSkills.viewFor(a,b):'<p>Đang tải…</p>';
       else if(a==='danh-gia' && b==='ket-qua') html=viewPlaceResult();
       else if(a==='danh-gia') html=viewPlacement();
-      else if(a==='unit' && b) html=viewUnit(b, parseInt(c||HNStore.planDayNumber(),10)||1);
+      else if(a==='unit' && b) html=viewUnit(b, parseInt(c|| (HNStore.focusDay?HNStore.focusDay():HNStore.planDayNumber()),10)||1);
       else if(a==='hoi-thoai' && b) html=viewRoleplay(parseInt(b,10));
       else if(a==='bai-hoc') html=viewLessons();
       else if(a==='bai' && b && c==='nghe') html=viewListen(parseInt(b,10));
@@ -770,7 +778,8 @@
       else if(a==='kiem-tra') html=viewTests();
       else if(a==='quiz' && b) html=viewQuiz(b);
       else if(a==='tien-do') html=viewProgress();
-      else if(a==='ke-hoach') html=viewPlan();
+      else if(a==='chon-ngay'||a==='ngay'||a==='tu-luyen'||a==='bai-tap'||a==='de-tuan') html=(w.HNPractice&&HNPractice.viewFor)?HNPractice.viewFor(a,b):'<p>Đang tải…</p>';
+      else if(a==='ke-hoach') html=(w.HNPractice&&HNPractice.viewPicker)?HNPractice.viewPicker():viewPlan();
       else if(a==='on-yeu') html=viewWeak();
       else if(a==='tu-dien') html=viewDict();
       else if(a==='nha-may') html=viewFactory();
@@ -789,6 +798,7 @@
     } else placeMem._started=false;
     bindSpeed();
     if(w.HNSkills && HNSkills.afterRender) HNSkills.afterRender(a,b);
+    if(w.HNPractice && HNPractice.afterRender) HNPractice.afterRender(a,b);
   }
   function bindSpeed(){
     const range=document.getElementById('speed');
@@ -859,6 +869,8 @@
     const t=e.target.closest('[data-act]');
     if(!t) return;
     const act=t.getAttribute('data-act');
+    if(w.HNSpeech && HNSpeech.handleMicAct && HNSpeech.handleMicAct(act,t)) return;
+    if(w.HNPractice && HNPractice.handle && HNPractice.handle(act,t,e)) return;
     if(w.HNSkills && HNSkills.handle && HNSkills.handle(act,t,e)) return;
     if(act==='self'){
       const card=t.closest('.speak-card'); const sc=parseInt(t.getAttribute('data-score'),10);
@@ -933,8 +945,7 @@
 
   const swipe={x:0,y:0,on:false,moved:false};
   function onPointerDown(e){
-    const mic=e.target.closest && e.target.closest('.mic-btn');
-    if(mic){ e.preventDefault(); beginHold(mic); return; }
+    if(e.target.closest && e.target.closest('.mic-btn')) return; /* tap-to-talk uses click, not hold */
     const card=e.target.closest && e.target.closest('#fcard');
     if(card){ swipe.on=true; swipe.x=e.clientX; swipe.y=e.clientY; swipe.moved=false; card.style.transition='none'; }
   }
@@ -968,7 +979,13 @@
   }
 
   document.addEventListener('click', onClick);
-  document.addEventListener('change', e=>{ if(!e.target || !e.target.getAttribute('data-act')) return; if(e.target.getAttribute('data-act')==='daydone') onClick(e); else if(w.HNSkills && HNSkills.handle) HNSkills.handle(e.target.getAttribute('data-act'), e.target, e); });
+  document.addEventListener('change', e=>{
+    if(!e.target || !e.target.getAttribute('data-act')) return;
+    const act=e.target.getAttribute('data-act');
+    if(act==='daydone') onClick(e);
+    else if(w.HNPractice && HNPractice.handle && HNPractice.handle(act, e.target, e)) {}
+    else if(w.HNSkills && HNSkills.handle) HNSkills.handle(act, e.target, e);
+  });
   document.addEventListener('input', e=>{
     if(e.target && e.target.id==='qdict'){
       const out=document.getElementById('dict-out');
@@ -994,5 +1011,5 @@
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', ()=>{ render(); registerSW(); });
   else { render(); registerSW(); }
 
-  w.HNApp={render,go,searchDict,philosophyHTML,applyTheme};
+  w.HNApp={render,go,searchDict,philosophyHTML,applyTheme,applyMicResult,applyResult,selfBtns,speakStage};
 })(window);

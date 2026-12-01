@@ -186,15 +186,59 @@
     const m=Math.max((ac||a).length,(bc||b).length);
     return Math.max(0, Math.round((1-d/m)*100));
   }
+  const SYN=[
+    ['你好','您好','你好啊','您好啊'],
+    ['谢谢','谢谢你','谢谢您'],
+    ['没关系','没什么'],
+    ['好','好的','好吧','行'],
+    ['对','是','是的'],
+    ['要','要的'],
+    ['有问题','坏了','有故障'],
+    ['不客气','不谢']
+  ];
+  const FILLERS_YES=['嗯','对','好的','好','行','没问题','是','对了','好吧'];
+  function synGroup(zh){
+    const h=coreHan(zh)||onlyHan(zh);
+    return SYN.find(g=>g.some(x=>coreHan(x)===h || onlyHan(x)===onlyHan(zh)))||null;
+  }
+  function keywordScore(user, target){
+    const u=coreHan(user)||onlyHan(user);
+    const t=coreHan(target)||onlyHan(target);
+    if(!u||!t) return 0;
+    if(u===t) return 100;
+    /* content chars overlap */
+    let hit=0;
+    for(const ch of t){ if(u.indexOf(ch)>=0) hit++; }
+    const cov=hit/t.length;
+    const extra=u.length>t.length? (u.length-t.length)/Math.max(t.length,1):0;
+    if(cov>=0.7) return Math.round(Math.max(0, cov*100-extra*15));
+    if(t.length>=2 && u.indexOf(t)>=0) return 88;
+    if(t.length>=2 && t.indexOf(u)>=0 && u.length>=2) return Math.round(70+u.length/t.length*20);
+    return 0;
+  }
   function matchExpect(user, expects){
     let best={score:0, hit:null};
-    const uh=onlyHan(user), up=barePy(user);
+    const uh=onlyHan(user);
+    const isFillerYes=FILLERS_YES.some(f=>coreHan(user)===coreHan(f) || onlyHan(user)===onlyHan(f));
     expects.forEach(ex=>{
       let sc=hanScore(user, ex.zh);
       if(ex.py) sc=Math.max(sc, pyMatch(user, ex.py));
+      sc=Math.max(sc, keywordScore(user, ex.zh));
+      const g=synGroup(ex.zh);
+      if(g && g.some(x=>coreHan(x)===coreHan(user) || onlyHan(x)===uh)) sc=Math.max(sc, 90);
+      const tags=ex.tags||[];
+      const isYes= /^(好|行|对|是|要|有)/.test(onlyHan(ex.zh)) || tags.indexOf('colloquial')>=0 && onlyHan(ex.zh).length<=3;
+      if(isFillerYes && (onlyHan(ex.zh)==='好'||onlyHan(ex.zh)==='好的'||onlyHan(ex.zh)==='行'||onlyHan(ex.zh)==='对'||onlyHan(ex.zh)==='要'||onlyHan(ex.zh)==='是'))
+        sc=Math.max(sc, 86);
       if(sc>best.score) best={score:sc, hit:ex};
     });
     return best;
+  }
+  function pickNpc(node){
+    if(!node) return null;
+    const arr=(node.npcs&&node.npcs.length)?node.npcs:(node.npc?[node.npc]:[]);
+    if(!arr.length) return null;
+    return arr[Math.floor(Math.random()*arr.length)];
   }
 
   /* ---------- session state ---------- */
@@ -238,6 +282,8 @@
       '<a class="rowlink" href="#/doc"><div class="badge">📖</div><div class="grow"><strong>Luyện đọc</strong><span class="muted">Đoạn hội thoại, chạm từ, câu hỏi hiểu, đọc thành tiếng</span></div></a>'+
       '<a class="rowlink" href="#/nho"><div class="badge">🃏</div><div class="grow"><strong>Luyện nhớ từ vựng</strong><span class="muted">'+(due?due+' thẻ đến hạn hôm nay':'Chưa có thẻ đến hạn — thêm thẻ mới')+(stats.reviewedToday?(' · đã ôn '+stats.reviewedToday):'')+'</span></div>'+(due?'<span class="tag green">'+due+'</span>':'<span class="tag">SRS</span>')+'</a>'+
       '<a class="rowlink" href="#/hoi-thoai-tn"><div class="badge">💬</div><div class="grow"><strong>Hội thoại đối đáp</strong><span class="muted">Tình huống rẽ nhánh, nói hoặc gõ, góp ý văn nói tự nhiên</span></div></a>'+
+      '<a class="rowlink" href="#/tu-luyen"><div class="badge">∞</div><div class="grow"><strong>Tự luyện</strong><span class="muted">Chọn dạng, số câu 10/20/50, nhiều ngày cùng lúc</span></div></a>'+
+      '<a class="rowlink" href="#/chon-ngay"><div class="badge">📅</div><div class="grow"><strong>Chọn ngày học</strong><span class="muted">Ôn ngày cũ, học trước ngày sau, hoặc chọn nhiều ngày</span></div></a>'+
       '<div class="card"><h3>Luyện nói (như trước)</h3>'+
       '<a class="rowlink" href="#/luyen-noi/the"><div class="badge">🔁</div><div class="grow"><strong>Thẻ lật nhanh</strong><span class="muted">Vuốt phải / trái — không thay SRS</span></div></a>'+
       '<a class="rowlink" href="#/danh-gia"><div class="badge">📍</div><div class="grow"><strong>Đánh giá đầu vào</strong></div></a>'+
@@ -296,11 +342,8 @@
         ):'')+
         (m.mode==='shadow'?(
           insecureNotice()+
-          '<p class="muted">Nghe mẫu, rồi nói theo (shadowing).</p>'+
-          '<div class="speak-stage speak-card" data-skill="nghe" data-kind="shadow" data-zh="'+esc(it.zh)+'" data-py="'+esc(it.py||'')+'">'+
-          '<div class="mic-wrap"><button type="button" class="mic-btn" data-act="mic-hold" aria-label="Nhấn giữ để nói">🎤</button>'+
-          '<div class="mic-hint">Nhấn giữ để nói · thả tay để chấm</div></div>'+
-          '<div class="result-slot"></div></div>'+
+          '<p class="muted">Nghe mẫu, rồi nhấn mic để nói theo (shadowing). Nói xong máy tự dừng.</p>'+
+          HNSpeech.speakCardHTML(it.zh,it.py||'',it.vi,{skill:'nghe',kind:'shadow'})+
           '<button type="button" class="btn ghost block" data-act="sk-nghe-next">Câu tiếp</button>'
         ):'')+
         (m.feedback||'')+
@@ -520,11 +563,8 @@
       '<button type="button" data-act="sk-doc-tog" data-k="showVi" class="'+(m.showVi?'on':'')+'">Nghĩa Việt</button></div>'+
       '<div class="card rd-pass">'+body+'</div>'+pop+
       '<div class="card"><h3>Đọc thành tiếng</h3>'+insecureNotice()+
-      '<div class="speak-stage speak-card" data-skill="doc" data-kind="readaloud" data-zh="'+esc((p.lines||[]).map(l=>l.zh).join(''))+'" data-py="">'+
-      '<p class="muted">Đọc cả đoạn (hoặc từng câu). Nhấn giữ để chấm phát âm.</p>'+
-      '<div class="flex" style="justify-content:center">'+HNSpeech.playBtn((p.lines||[]).map(l=>l.zh).join(''),'Nghe đoạn')+'</div>'+
-      '<div class="mic-wrap"><button type="button" class="mic-btn" data-act="mic-hold">🎤</button><div class="mic-hint">Nhấn giữ để đọc</div></div>'+
-      '<div class="result-slot"></div></div></div>'+qhtml;
+      '<p class="muted">Đọc cả đoạn (hoặc từng câu). Nhấn mic để nói, nói xong máy tự dừng.</p>'+
+      HNSpeech.speakCardHTML((p.lines||[]).map(l=>l.zh).join(''),'','',{skill:'doc',kind:'readaloud'})+'</div>'+qhtml;
   }
 
   /* ===================== NHO (SRS) ===================== */
@@ -665,29 +705,27 @@
     return crumbs('Hội thoại')+'<div class="hero"><h1>'+esc(sc.title)+' <span class="zh">'+esc(sc.title_zh)+'</span></h1>'+
       (sc.src==='bosung'?'<p class="meta">Tài liệu bổ sung'+(sc.note?(' — '+sc.note):'')+'</p>':'<p class="meta">Theo hội thoại Bài '+sc.lesson+'</p>')+'</div>'+
       '<div class="chat">'+hist+'</div>'+
-      '<div class="card"><p class="muted">'+esc(node.hint||'Hãy đáp lại.')+'</p>'+insecureNotice()+
-      '<div class="speak-card" data-zh="'+esc((expects[0]&&expects[0].zh)||'')+'" data-py="'+esc((expects[0]&&expects[0].py)||'')+'">'+
-      '<div class="mic-wrap"><button type="button" class="mic-btn" data-act="sk-conv-mic">🎤</button>'+
-      '<div class="mic-hint">Nhấn giữ để nói · hoặc gõ bên dưới</div></div></div>'+
-      '<input class="search" id="sk-in" data-sk="conv" placeholder="Gõ câu đáp (chữ Hán hoặc pinyin)…" autocomplete="off">'+
-      '<button type="button" class="btn block" data-act="sk-conv-send">Gửi câu đáp</button>'+
+      '<div class="card"><p class="muted">'+esc(node.hint||'Hãy đáp lại.')+' Máy đọc câu trước, rồi tự mở mic. Nhấn lần nữa để dừng, hoặc gõ.</p>'+insecureNotice()+
+      HNSpeech.speakCardHTML('','','',{mode:'convo',skill:'hoithoai',kind:'convo'})+
       '<details class="hint-box"><summary>Gợi ý đáp án</summary><ul>'+expects.map(e=>'<li><span class="zh">'+esc(e.zh)+'</span> · '+esc(e.py)+' — '+esc(e.vi)+(e.tags&&e.tags.indexOf('formal')>=0?' <span class="tag">lịch sự</span>':'')+(e.tags&&e.tags.indexOf('colloquial')>=0?' <span class="tag">văn nói</span>':'')+'</li>').join('')+'</ul></details>'+
       (m.feedback||'')+'</div>';
+  }
+  function speakThenListen(zh){
+    if(!zh || !HNSpeech.speak) return;
+    HNSpeech.speak(zh).then(function(){
+      const card=document.querySelector('.speak-card[data-mode="convo"]');
+      if(card && HNSpeech.isSecure() && HNSpeech.canRecognize() && HNSpeech.startListeningOn){
+        HNSpeech.startListeningOn(card,{auto:true});
+      }
+    });
   }
   function convStart(id, autoSpeak){
     const sc=(w.HN_SCENARIOS||[]).find(x=>x.id===id);
     st.conv.sid=id; st.conv.node=sc?sc.start:null; st.conv.feedback=null; st.conv.typed=''; st.conv.history=[];
-    if(sc && sc.nodes[sc.start] && sc.nodes[sc.start].npc){
-      const n=sc.nodes[sc.start].npc;
-      st.conv.history.push({who:'npc',zh:n.zh,py:n.py,vi:n.vi});
-    }
-    if(autoSpeak!==false){
-      setTimeout(()=>{
-        const sc2=(w.HN_SCENARIOS||[]).find(x=>x.id===id);
-        const node=sc2&&sc2.nodes[st.conv.node];
-        if(node&&node.npc) HNSpeech.speak(node.npc.zh);
-      }, 350);
-    }
+    const node=sc&&sc.nodes[sc.start];
+    const n=pickNpc(node);
+    if(n) st.conv.history.push({who:'npc',zh:n.zh,py:n.py,vi:n.vi});
+    if(autoSpeak!==false && n) setTimeout(function(){ speakThenListen(n.zh); }, 400);
   }
   function convFeedback(best, user){
     const node=((w.HN_SCENARIOS||[]).find(x=>x.id===st.conv.sid)||{}).nodes[st.conv.node]||{};
@@ -733,9 +771,10 @@
       }else{
         st.conv.node=next;
         const nn=sc.nodes[next];
-        if(nn && nn.npc){
-          st.conv.history.push({who:'npc',zh:nn.npc.zh,py:nn.npc.py,vi:nn.npc.vi});
-          setTimeout(()=>HNSpeech.speak(nn.npc.zh), 400);
+        const n2=pickNpc(nn);
+        if(n2){
+          st.conv.history.push({who:'npc',zh:n2.zh,py:n2.py,vi:n2.vi});
+          setTimeout(function(){ speakThenListen(n2.zh); }, 450);
         }
       }
     }
@@ -882,56 +921,19 @@
       const el=document.getElementById('sk-in');
       convSubmit(el?el.value:''); return true;
     }
-    if(act==='sk-conv-mic'){
-      if(!HNSpeech.canRecognize() || !isSecure()){
-        st.conv.feedback=insecureNotice();
-        rerender(); return true;
-      }
-      /* press-hold is handled by app.js mic-btn; we also allow click-to-talk via listenOnce as fallback if not hold */
-      return false;
-    }
     return false;
   }
-
-  /* conversation mic: hook via custom hold if app uses mic-btn inside convo */
-  /* We'll reuse app.js hold on .mic-btn. For convo, intercept scored result by putting expected zh on data-zh
-     is weak (only first expect). Instead, listen on result-slot mutations? Better: add a document listener
-     after speech score... We'll implement our own hold for sk-conv-mic in pointer — actually handle returned false
-     so app.js beginHold runs. Then applyResult records against first expected sentence.
-     To score against all expects, patch: use a capture click? 
-     I'll add a dedicated hold in afterRender for [data-act=sk-conv-mic]. */
-
-  let convHold=null;
-  function bindConvMic(btn){
-    if(btn._boundConv) return;
-    btn._boundConv=true;
-    const start=ev=>{
-      ev.preventDefault(); ev.stopPropagation();
-      if(!HNSpeech.canRecognize() || !isSecure()){ st.conv.feedback=insecureNotice(); rerender(); return; }
-      if(convHold) return;
-      btn.classList.add('hot');
-      const sess=HNSpeech.listenHold({lang:'zh-CN'});
-      convHold={sess, last:''};
-      sess.on('onresult', e=>{ convHold.last=e.text||convHold.last; });
-      sess.on('onend', e=>{ const text=(e&&e.text)||(convHold&&convHold.last)||''; convHold=null; btn.classList.remove('hot'); if(text) convSubmit(text); });
-      sess.on('onerror', ()=>{ convHold=null; btn.classList.remove('hot'); st.conv.feedback='<div class="notice">Không nhận được lời nói. Hãy thử gõ.</div>'; rerender(); });
-      sess.start().catch(()=>{ convHold=null; btn.classList.remove('hot'); });
-    };
-    const end=ev=>{
-      if(!convHold) return;
-      ev.preventDefault(); ev.stopPropagation();
-      try{ convHold.sess.stop(); }catch(e){}
-    };
-    btn.addEventListener('pointerdown', start);
-    btn.addEventListener('pointerup', end);
-    btn.addEventListener('pointercancel', end);
+  function receiveSpeech(text, audioUrl){
+    convSubmit(text||'');
   }
-  const _after=afterRender;
-  afterRender=function(a,b){
-    _after(a,b);
-    const btn=document.querySelector('[data-act="sk-conv-mic"]');
-    if(btn) bindConvMic(btn);
+
+  HNSpeech.onUtterance=function(card, payload){
+    if(payload && payload.mode==='convo' || (card && card.getAttribute('data-mode')==='convo')){
+      receiveSpeech(payload&&payload.text, payload&&payload.audioUrl);
+      return true;
+    }
+    return false;
   };
 
-  w.HNSkills={viewHub,viewNghe,viewViet,viewDoc,viewNho,viewConvo,viewFor,afterRender,handle,dueCount:()=>HNStore.srsDueCount(),lex,segment,lookup};
+  w.HNSkills={viewHub,viewNghe,viewViet,viewDoc,viewNho,viewConvo,viewFor,afterRender,handle,receiveSpeech,dueCount:()=>HNStore.srsDueCount(),lex,segment,lookup};
 })(window);
