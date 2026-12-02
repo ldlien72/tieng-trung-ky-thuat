@@ -385,7 +385,7 @@
       '<div class="progress"><span style="width:'+pct+'%"></span></div><p class="muted">'+done+'/'+planN()+' ngày đã đánh dấu xong.</p>'+
       '<p style="margin-top:10px"><a class="btn sm" href="#/chon-ngay">Chọn ngày học</a> <a class="btn sm teal" href="#/bai-tap">Bài tập</a> <a class="btn sm ghost" href="#/tu-luyen">Tự luyện</a></p></div>'+
       place+testBanner+
-      '<div class="card"><h3>Bài hôm nay</h3><div class="flex">'+(les||'<span class="muted">Ngày tổng kết — ôn chỗ yếu.</span>')+'</div>'+
+      '<div class="card"><h3>Bài hôm nay</h3>'+voiceBar()+'<div class="flex">'+(les||'<span class="muted">Ngày tổng kết — ôn chỗ yếu.</span>')+'</div>'+prefetchBtn('day',dayN,'Tải âm thanh ngày này để nghe offline')+
       '<p style="margin-top:10px"><a class="btn sm ghost" href="#/nho">Nhớ từ vựng</a> <a class="btn sm ghost" href="#/luyen-noi/the">Thẻ lật</a> <a class="btn sm ghost" href="#/ke-hoach">Kế hoạch '+planN()+' ngày</a></p></div>'+
       skillLinks()+      '<div class="card"><h3>Năm đơn vị luyện</h3><p class="muted">Khoảng 10–15 phút, phản hồi từng âm.</p>'+units+'</div>'+
       '<label class="chk"><input type="checkbox" data-act="daydone" data-day="'+dayN+'" '+((HNStore.isDayMarked?HNStore.isDayMarked(dayN):s.days[String(dayN)])?'checked':'')+'> Đã hoàn thành ngày '+dayN+'</label>';
@@ -554,27 +554,83 @@
       '</div>'+dlg+'<div class="card"><h2>Từ mới</h2>'+voc+'</div>'+phon+gram+bonus;
   }
 
+  function voiceBar(){
+    const v=(HNStore.getVoice?HNStore.getVoice():((HNStore.load().settings||{}).voice))||'f';
+    const spd=Number((HNStore.load().settings||{}).speed||1);
+    function onSpd(r){ return Math.abs(spd-r)<0.08?'on':''; }
+    return '<div class="voice-bar">'+
+      '<div class="seg">'+
+        '<button type="button" data-act="audio-voice" data-val="f" class="'+(v==='f'?'on':'')+'">♀ Giọng nữ</button>'+
+        '<button type="button" data-act="audio-voice" data-val="m" class="'+(v==='m'?'on':'')+'">♂ Giọng nam</button></div>'+
+      '<div class="seg">'+
+        '<button type="button" data-act="audio-speed" data-val="0.6" class="'+onSpd(0.6)+'">Chậm 0,6×</button>'+
+        '<button type="button" data-act="audio-speed" data-val="0.8" class="'+onSpd(0.8)+'">Vừa 0,8×</button>'+
+        '<button type="button" data-act="audio-speed" data-val="1" class="'+onSpd(1)+'">Chuẩn 1×</button></div>'+
+      '<p class="muted voice-note">Giọng mẫu neural (nữ Xiaoxiao / nam Yunxi). Tốc độ chậm giữ nguyên cao độ. Nếu chưa có file, máy dùng giọng trình duyệt.</p></div>';
+  }
+  function collectLessonTexts(n){
+    const out=[];
+    const L=lesson(n);
+    if(!L){
+      if(String(n)==='0' || n===0){
+        [].concat((D().classroom&&D().classroom.teacher)||[], (D().classroom&&D().classroom.student)||[]).forEach(r=>{ if(r&&r[0]) out.push(r[0]); });
+      }
+      return out;
+    }
+    (L.vocab||[]).forEach(v=>{ if(v.hanzi) out.push(v.hanzi); if(v.example) out.push(v.example); if(v.ex) out.push(v.ex); });
+    (L.sentences||[]).forEach(s=>out.push(s.zh||s.hanzi||s));
+    (L.examples||[]).forEach(s=>out.push(s.zh||s.hanzi||s));
+    (L.dialogues||[]).forEach(d=>(d.lines||[]).forEach(ln=>{ if(ln.zh) out.push(ln.zh); }));
+    (L.texts||[]).forEach(s=>out.push(s.zh||s));
+    return out.filter(x=>typeof x==='string' && x.trim());
+  }
+  function collectDayTexts(dayN){
+    const {lessons}=focusLessons(dayN|| (HNStore.focusDay?HNStore.focusDay():HNStore.planDayNumber()));
+    let out=[];
+    (lessons||[]).forEach(n=>{ out=out.concat(collectLessonTexts(n)); });
+    return out;
+  }
+  function prefetchBtn(kind, n, label){
+    return '<button type="button" class="btn ghost block" data-act="audio-prefetch" data-kind="'+kind+'" data-n="'+(n||'')+'">'+(label||'Tải âm thanh ngày này để nghe offline')+'</button><p class="muted" id="prefetch-status" hidden></p>';
+  }
+
   function viewListen(n){
     if(String(n)==='0' || n===0){
       const rows=[].concat(D().classroom.teacher||[], D().classroom.student||[]).map(r=>
-        '<div class="voc-item">'+HNSpeech.playBtn(r[0])+'<div class="grow"><div class="zh hanzi">'+esc(r[0])+'</div><div class="py">'+esc(r[1])+'</div><div class="muted">'+esc(r[2])+'</div></div></div>').join('');
-      return '<p class="crumbs"><a href="#/bai-hoc">← Bài học</a></p><div class="hero"><h1>Tiếng Hán trên lớp</h1><p>Nghe mẫu, đọc theo. Dùng được khi không mạng.</p></div>'+
+        '<div class="voc-item">'+HNSpeech.playBtn(r[0])+'<div class="grow"><div class="zh hanzi kara-zh" data-zh="'+esc(r[0])+'">'+esc(r[0])+'</div><div class="py">'+esc(r[1])+'</div><div class="muted">'+esc(r[2])+'</div></div></div>').join('');
+      return '<p class="crumbs"><a href="#/bai-hoc">← Bài học</a></p><div class="hero"><h1>Tiếng Hán trên lớp</h1><p>Nghe mẫu neural, đọc theo. Tải trước để dùng khi không mạng.</p>'+
+        voiceBar()+prefetchBtn('lesson',0,'Tải âm thanh bài này để nghe offline')+'</div>'+
         insecureNotice()+'<div class="card">'+rows+'</div>';
     }
     const L=lesson(n); if(!L) return '<p>Không có bài.</p>';
     const audio=D().audio[String(n)];
-    const vocab=(L.vocab||[]).map(v=>'<div class="voc-item">'+HNSpeech.playBtn(v.hanzi)+'<div class="grow"><div class="zh hanzi">'+esc(v.hanzi)+'</div><div class="py">'+esc(v.py)+'</div><div class="muted">'+esc(v.vi)+'</div></div>'+
+    const vocab=(L.vocab||[]).map(v=>'<div class="voc-item">'+HNSpeech.playBtn(v.hanzi)+'<div class="grow"><div class="zh hanzi kara-zh" data-zh="'+esc(v.hanzi)+'">'+esc(v.hanzi)+'</div><div class="py">'+esc(v.py)+'</div><div class="muted">'+esc(v.vi)+'</div></div>'+
       '<button type="button" class="btn sm" data-act="goto-speak" data-zh="'+esc(v.hanzi)+'" data-py="'+esc(v.py)+'" data-vi="'+esc(v.vi)+'">Nói lại</button></div>').join('');
-    const dlg=(L.dialogues||[]).map(d=>'<div class="card"><h3>'+esc(d.title||'课文')+'</h3>'+
-      (d.lines||[]).map(ln=>'<div class="line"><div class="who">'+esc(ln.who||'')+'</div><div>'+HNSpeech.playBtn(ln.zh)+
-      ' <span class="zh hanzi">'+esc(ln.zh)+'</span><div class="py">'+esc(ln.py)+'</div><div class="muted">'+esc(ln.vi)+'</div>'+
-      '<button type="button" class="btn sm" data-act="goto-speak" data-zh="'+esc(ln.zh)+'" data-py="'+esc(ln.py)+'" data-vi="'+esc(ln.vi)+'">Nói lại</button></div></div>').join('')+'</div>').join('');
-    const spd=Number((HNStore.load().settings||{}).speed||0.9);
+    const dlg=(L.dialogues||[]).map((d,di)=>{
+      const lines=(d.lines||[]).map((ln,li)=>'<div class="line" data-zh="'+esc(ln.zh)+'">'+
+        '<div class="who">'+esc(ln.who||'')+'</div><div class="grow">'+
+        HNSpeech.playBtn(ln.zh)+
+        ' <span class="zh hanzi kara-zh" data-zh="'+esc(ln.zh)+'">'+esc(ln.zh)+'</span>'+
+        '<div class="py">'+esc(ln.py)+'</div><div class="muted">'+esc(ln.vi)+'</div>'+
+        '<div class="line-acts">'+
+          '<button type="button" class="btn sm ghost" data-act="kara-loop" data-zh="'+esc(ln.zh)+'">🔁 Lặp dòng</button>'+
+          '<button type="button" class="btn sm ghost" data-act="kara-ab" data-which="a">A</button>'+
+          '<button type="button" class="btn sm ghost" data-act="kara-ab" data-which="b">B</button>'+
+          '<button type="button" class="btn sm" data-act="kara-shadow" data-zh="'+esc(ln.zh)+'" data-py="'+esc(ln.py||'')+'" data-vi="'+esc(ln.vi||'')+'">🎤 Đọc theo</button>'+
+          '<button type="button" class="btn sm" data-act="goto-speak" data-zh="'+esc(ln.zh)+'" data-py="'+esc(ln.py)+'" data-vi="'+esc(ln.vi)+'">Nói lại</button>'+
+        '</div></div></div>').join('');
+      return '<div class="card kara-card" data-kara="d'+di+'"><h3>'+esc(d.title||'课文')+'</h3>'+
+        '<div class="kara-ctrl flex">'+
+          '<button type="button" class="btn sm teal" data-act="kara-play">▶ Phát đoạn</button>'+
+          '<button type="button" class="btn sm ghost" data-act="kara-ab-play">🔁 Lặp A–B</button>'+
+          '<button type="button" class="btn sm ghost" data-act="kara-stop">⏹ Dừng</button>'+
+        '</div>'+lines+'</div>';
+    }).join('');
     return '<p class="crumbs"><a href="#/bai/'+n+'">← Bài '+n+'</a></p><div class="hero"><h1>Nghe Bài '+n+': <span class="zh">'+esc(L.title_zh)+'</span></h1>'+
-      '<p>Giọng máy (zh-CN) dùng được offline. File MP3 gốc trên Drive cần mạng.</p>'+
-      (audio?'<div class="stack"><a class="btn block" href="'+esc(audio.view)+'" target="_blank" rel="noopener">Mở MP3 trên Drive</a>'+
-      '<audio controls preload="none" src="'+esc(audio.dl)+'" style="width:100%">Không phát được thẻ audio.</audio></div>':'')+
-      '<label class="speed">Tốc độ đọc <input id="speed" type="range" min="0.5" max="1.2" step="0.05" value="'+spd+'"><span id="speedlab">'+spd.toFixed(2)+'×</span></label></div>'+
+      '<p>Giọng mẫu neural (nữ/nam), dùng được offline sau khi tải. MP3 gốc giáo trình trên Drive vẫn cần mạng.</p>'+
+      voiceBar()+prefetchBtn('lesson',n,'Tải âm thanh bài này để nghe offline')+
+      (audio?'<div class="stack"><a class="btn block" href="'+esc(audio.view)+'" target="_blank" rel="noopener">Mở MP3 giáo trình trên Drive</a></div>':'')+
+      '</div>'+
       insecureNotice()+'<div class="card"><h2>Từ mới</h2>'+vocab+'</div>'+dlg+'<div id="shadow-box"></div>';
   }
 
@@ -713,8 +769,7 @@
       '<button type="button" data-act="theme-set" data-theme="system" class="'+(themeMode()==='system'?'on':'')+'">Theo máy</button>'+
       '<button type="button" data-act="theme-set" data-theme="light" class="'+(themeMode()==='light'?'on':'')+'">Sáng</button>'+
       '<button type="button" data-act="theme-set" data-theme="dark" class="'+(themeMode()==='dark'?'on':'')+'">Tối</button></div>'+
-      '<label class="speed">Tốc độ đọc <input id="speed" type="range" min="0.5" max="1.2" step="0.05" value="'+((s.settings&&s.settings.speed)||0.9)+'">'+
-      '<span id="speedlab">'+Number((s.settings&&s.settings.speed)||0.9).toFixed(2)+'×</span></label></div>'+
+      voiceBar()+'</div>'+
       micSettingsCard(s)+installHelp();
   }
   function installHelp(){
@@ -939,6 +994,56 @@
       if(HNStore.setBook) HNStore.setBook(id);
       if(w.HNBooks) HNBooks.apply(id);
       render();
+    } else if(act==='audio-voice'){
+      const val=t.getAttribute('data-val');
+      if(HNStore.setVoice) HNStore.setVoice(val);
+      if(w.HNAudio && HNAudio.stop) HNAudio.stop();
+      render();
+    } else if(act==='audio-speed'){
+      const val=parseFloat(t.getAttribute('data-val'));
+      if(isFinite(val)) HNStore.setSpeed(val);
+      render();
+    } else if(act==='audio-prefetch'){
+      const kind=t.getAttribute('data-kind');
+      const n=t.getAttribute('data-n');
+      const texts=kind==='lesson'?collectLessonTexts(n==='0'?0:parseInt(n,10)):collectDayTexts(n?parseInt(n,10):null);
+      const st=document.getElementById('prefetch-status')||t.nextElementSibling;
+      if(st){ st.hidden=false; st.textContent='Đang tải 0/'+texts.length+'…'; }
+      if(!w.HNAudio || !HNAudio.prefetch){ if(st) st.textContent='Chưa có bộ âm thanh.'; return; }
+      HNAudio.prefetch(texts, function(i,tot,ok,fail){
+        if(st) st.textContent='Đang tải '+i+'/'+tot+' (lưu '+ok+', thiếu '+fail+')…';
+      }).then(function(r){
+        if(st) st.textContent='Đã lưu '+r.ok+'/'+r.total+' file ('+(r.voice==='m'?'giọng nam':'giọng nữ')+'). Nghe được khi không mạng.';
+      }).catch(function(){ if(st) st.textContent='Tải chưa xong — kiểm tra mạng rồi thử lại.'; });
+    } else if(act==='kara-play'){
+      const wrap=t.closest('.kara-card');
+      if(wrap && w.HNAudio) HNAudio.playDialogue(wrap, {loop:false});
+    } else if(act==='kara-stop'){
+      if(w.HNAudio) HNAudio.stop();
+    } else if(act==='kara-loop'){
+      const line=t.closest('.line');
+      if(line && w.HNAudio) HNAudio.playLine(line, true);
+    } else if(act==='kara-ab'){
+      const wrap=t.closest('.kara-card');
+      const line=t.closest('.line');
+      if(wrap && line && w.HNAudio) HNAudio.markAB(wrap, t.getAttribute('data-which'), line);
+    } else if(act==='kara-ab-play'){
+      const wrap=t.closest('.kara-card');
+      if(wrap && w.HNAudio) HNAudio.playAB(wrap);
+    } else if(act==='kara-shadow'){
+      const zh=t.getAttribute('data-zh')||'';
+      const py=t.getAttribute('data-py')||'';
+      const vi=t.getAttribute('data-vi')||'';
+      const box=document.getElementById('shadow-box');
+      const playThen=function(){
+        if(box){
+          box.innerHTML='<div class="card"><h3>Đọc theo giọng mẫu</h3><p class="muted">Nghe xong, nhấn mic và nói lại cùng nhịp.</p>'+HNSpeech.speakCardHTML(zh,py,vi,{skill:'nghe',kind:'shadow'})+'</div>';
+          try{ box.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){}
+        }
+      };
+      if(w.HNSpeech && zh){
+        HNSpeech.speak(zh, t).then(playThen).catch(playThen);
+      } else playThen();
     } else if(act==='daydone'){
       const n=t.getAttribute('data-day');
       if(HNStore.markDay) HNStore.markDay(n, !!t.checked);

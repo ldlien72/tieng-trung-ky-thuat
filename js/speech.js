@@ -77,9 +77,14 @@
 
   /* --- synthesis --- */
   function getSpeed(){
-    try{ return (HNStore.load().settings.speed)||0.9; }catch(e){return 0.9}
+    try{
+      if(w.HNAudio && HNAudio.getSpeed) return HNAudio.getSpeed();
+      const s=Number((HNStore.load().settings||{}).speed);
+      return (isFinite(s)&&s>0)?s:1;
+    }catch(e){return 1}
   }
-  function speak(text, btn, rate){
+  function speak(text, btn, rate, extra){
+    if(w.HNAudio && HNAudio.speak) return HNAudio.speak(text, btn, rate, extra||{});
     return new Promise(resolve=>{
       if(!text || typeof speechSynthesis==='undefined'){
         try{ alert('Trình duyệt chưa hỗ trợ đọc tiếng Trung (speechSynthesis).'); }catch(e){}
@@ -98,7 +103,10 @@
       try{ speechSynthesis.speak(u); }catch(e){ done(); }
     });
   }
-  function stopSpeak(){ if(typeof speechSynthesis!=='undefined') speechSynthesis.cancel(); }
+  function stopSpeak(){
+    if(w.HNAudio && HNAudio.stop) HNAudio.stop();
+    else if(typeof speechSynthesis!=='undefined') speechSynthesis.cancel();
+  }
 
   /* --- recognition --- */
   function Recognition(){
@@ -378,41 +386,51 @@
       return;
     }
 
-    let analysis=null;
     let pron=null;
     if(zh && text){
       try{ pron=S.scoreUtterance(zh, text); }catch(e){ pron=null; }
     }
-    if(pcm && pcm.length>sr*0.08 && zh && w.HNVoice && HNVoice.analyzePcm){
-      try{
-        analysis=HNVoice.analyzePcm(pcm, sr, zh, text, {pronScore: pron?pron.overall:null, recSyls: pron&&pron.syls});
-      }catch(e){ console.warn('voice analysis', e); }
-    }
+    const canAnalyze=!!(pcm && pcm.length>sr*0.08 && zh && w.HNVoice && HNVoice.analyzePcm);
+    function finish(analysis){
+      const ev=new CustomEvent('hn-mic-result', {bubbles:true, detail:{text, audioUrl, zh, mode, card, analysis, reason, pcm, sampleRate:sr}});
+      try{ card.dispatchEvent(ev); }catch(e){}
+      if(w.HNSpeech.onUtterance && HNSpeech.onUtterance(card, {text, audioUrl, zh, mode, analysis, reason, pcm, sampleRate:sr})===true){
+        resetCard(card, 'Nhấn mic để đáp lại');
+        return;
+      }
+      if(mode==='convo'){ resetCard(card, 'Nhấn mic để đáp lại'); return; }
 
-    const ev=new CustomEvent('hn-mic-result', {bubbles:true, detail:{text, audioUrl, zh, mode, card, analysis, reason, pcm, sampleRate:sr}});
-    try{ card.dispatchEvent(ev); }catch(e){}
-    if(w.HNSpeech.onUtterance && HNSpeech.onUtterance(card, {text, audioUrl, zh, mode, analysis, reason, pcm, sampleRate:sr})===true){
-      resetCard(card, 'Nhấn mic để đáp lại');
+      const slot=card.querySelector('.result-slot');
+      if(!text && !analysis){
+        if(slot) slot.innerHTML='<div class="notice">'+S.esc(errorTip(reason||'no-speech'))+'</div>'+(w.HNApp&&HNApp.selfBtns?HNApp.selfBtns():'');
+        resetCard(card);
+        return;
+      }
+      const result=pron||S.scoreUtterance(zh, text||'');
+      result.analysis=analysis||null;
+      if(analysis && typeof analysis.overall==='number'){
+        result.overall=analysis.overall;
+        result.voiceOverall=analysis.overall;
+      }
+      if(reason==='timeout-max') result.notice='Đã hết thời gian tối đa (khoảng 18 giây sau khi bắt đầu nói), micro tự tắt.';
+      if(w.HNApp && HNApp.applyMicResult) HNApp.applyMicResult(card, result, audioUrl);
+      else if(slot) slot.innerHTML=S.renderScore(result,{audioUrl:audioUrl});
+      resetCard(card, 'Nhấn mic để nói lại');
+    }
+    function run(refMeta){
+      let analysis=null;
+      if(canAnalyze){
+        try{
+          analysis=HNVoice.analyzePcm(pcm, sr, zh, text, {pronScore: pron?pron.overall:null, recSyls: pron&&pron.syls, refMeta:refMeta||null});
+        }catch(e){ console.warn('voice analysis', e); }
+      }
+      finish(analysis);
+    }
+    if(canAnalyze && w.HNAudio && HNAudio.refMeta){
+      HNAudio.refMeta(zh).then(run).catch(function(){ run(null); });
       return;
     }
-    if(mode==='convo'){ resetCard(card, 'Nhấn mic để đáp lại'); return; }
-
-    const slot=card.querySelector('.result-slot');
-    if(!text && !analysis){
-      if(slot) slot.innerHTML='<div class="notice">'+S.esc(errorTip(reason||'no-speech'))+'</div>'+(w.HNApp&&HNApp.selfBtns?HNApp.selfBtns():'');
-      resetCard(card);
-      return;
-    }
-    const result=pron||S.scoreUtterance(zh, text||'');
-    result.analysis=analysis||null;
-    if(analysis && typeof analysis.overall==='number'){
-      result.overall=analysis.overall;
-      result.voiceOverall=analysis.overall;
-    }
-    if(reason==='timeout-max') result.notice='Đã hết thời gian tối đa (khoảng 18 giây sau khi bắt đầu nói), micro tự tắt.';
-    if(w.HNApp && HNApp.applyMicResult) HNApp.applyMicResult(card, result, audioUrl);
-    else if(slot) slot.innerHTML=S.renderScore(result,{audioUrl:audioUrl});
-    resetCard(card, 'Nhấn mic để nói lại');
+    run(null);
   }
 
   function speakCardHTML(zh, py, vi, attrs){
@@ -426,7 +444,7 @@
       (zh?'<div class="target zh">'+S.esc(zh)+'</div>':'')+
       (pinyin?'<div class="tpy">'+S.esc(pinyin)+'</div>':'')+
       (vi?'<p class="muted">'+S.esc(vi)+'</p>':'')+
-      '<div class="flex" style="justify-content:center;margin-top:6px">'+S.playBtn(zh,'Nghe mẫu')+'</div>'+
+      '<div class="flex" style="justify-content:center;margin-top:6px;gap:8px;flex-wrap:wrap">'+S.playBtn(zh,'Nghe mẫu')+(w.HNAudio?('<span class="muted" style="align-self:center;font-size:.8rem">'+(HNAudio.voiceLabel?HNAudio.voiceLabel():'Giọng mẫu')+'</span>'):'')+'</div>'+
       '<div class="mic-wrap">'+
         '<div class="mic-rings" aria-hidden="true"><i></i><i></i></div>'+
         '<button type="button" class="mic-btn" data-act="mic-tap" aria-label="Nhấn để nói">🎤</button>'+
@@ -466,7 +484,7 @@
     if(act==='mic-replay-me'){
       const url=t.getAttribute('data-url');
       if(!url) return true;
-      try{ if(typeof speechSynthesis!=='undefined') speechSynthesis.cancel(); new Audio(url).play().catch(()=>{}); }catch(e){}
+      try{ if(w.HNAudio&&HNAudio.stop) HNAudio.stop(); else if(typeof speechSynthesis!=='undefined') speechSynthesis.cancel(); new Audio(url).play().catch(()=>{}); }catch(e){}
       return true;
     }
     if(act==='mic-type'){

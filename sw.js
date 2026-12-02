@@ -1,5 +1,6 @@
 /* Service worker — cache all local assets for offline use */
-const CACHE='ttkt-v5';
+const CACHE='ttkt-v6';
+const AUDIO_CACHE='ttkt-audio-v6';
 const ASSETS=[
   './',
   './index.html',
@@ -11,6 +12,8 @@ const ASSETS=[
   './js/books.js',
   './js/data-q2.js',
   './js/store.js',
+  './js/audio-index.js',
+  './js/audio.js',
   './js/voice.js',
   './js/speech.js',
   './js/quizzes.js',
@@ -38,7 +41,7 @@ self.addEventListener('install', ev=>{
 self.addEventListener('activate', ev=>{
   ev.waitUntil((async()=>{
     const keys=await caches.keys();
-    await Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)));
+    await Promise.all(keys.filter(k=>k!==CACHE && k!==AUDIO_CACHE && k!=='ttkt-hanzi-v1').map(k=>caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -64,6 +67,22 @@ self.addEventListener('fetch', ev=>{
     return;
   }
   if(url.origin!==self.location.origin) return; /* don't cache Drive audio */
+  if(/\/audio\//.test(url.pathname)){
+    ev.respondWith((async()=>{
+      const c=await caches.open(AUDIO_CACHE);
+      const hit=await c.match(req);
+      if(hit) return hit;
+      try{
+        const res=await fetch(req);
+        if(res && res.ok) c.put(req, res.clone());
+        return res;
+      }catch(e){
+        if(hit) return hit;
+        throw e;
+      }
+    })());
+    return;
+  }
   ev.respondWith((async()=>{
     const cached=await caches.match(req, {ignoreSearch:true});
     if(cached){

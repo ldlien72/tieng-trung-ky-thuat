@@ -263,7 +263,7 @@
   }
   function rateBtns(cur){
     return '<div class="seg rate-seg">'+
-      [['0.6','Chậm'],['0.9','Bình thường'],['1.1','Nhanh']].map(([r,lab])=>{
+      [['0.6','Chậm'],['0.8','Vừa'],['1.0','Chuẩn']].map(([r,lab])=>{
         return '<button type="button" data-act="sk-rate" data-rate="'+r+'" class="'+(Number(cur)===Number(r)?'on':'')+'">'+lab+' '+r+'×</button>';
       }).join('')+'</div>';
   }

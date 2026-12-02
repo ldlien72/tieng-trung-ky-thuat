@@ -17,7 +17,7 @@
       attempts:[],
       wordScores:{},
       skillHist:{phatam:[],tuvung:[],hoithoai:[],nghe:[],nguphap:[],viet:[],doc:[],nho:[]},
-      settings:{speed:0.9, dailyMin:15, role:'factory', srsNewPerDay:15, srsDecks:{textbook:true,hsk1:true}, focusDay:null, selectedDays:[], micSensitivity:'medium', micSilenceMs:2000, book:null, focusDayQ2:null, selectedDaysQ2:[]},
+      settings:{speed:1.0, voice:'f', dailyMin:15, role:'factory', srsNewPerDay:15, srsDecks:{textbook:true,hsk1:true}, focusDay:null, selectedDays:[], micSensitivity:'medium', micSilenceMs:2000, book:null, focusDayQ2:null, selectedDaysQ2:[]},
       daysQ2:{},
       dayPracticeQ2:{},
       selfMode:false,
@@ -41,6 +41,7 @@
     }
     s.skillHist=Object.assign(empty().skillHist, s.skillHist||{});
     s.settings=Object.assign(empty().settings, s.settings||{});
+    if(s.settings.voice!=='m' && s.settings.voice!=='f') s.settings.voice='f';
     s.settings.srsDecks=Object.assign({textbook:true,hsk1:true}, s.settings.srsDecks||{});
     s.srsCards=s.srsCards||{};
     s.srsNewToday=s.srsNewToday||{iso:'',n:0};
@@ -139,6 +140,18 @@
   }
   function setSpeed(v){
     const s=load(); s.settings.speed=v; save(s);
+  }
+  function getVoice(){
+    try{
+      const v=(load().settings||{}).voice;
+      return v==='m'?'m':'f';
+    }catch(e){ return 'f'; }
+  }
+  function setVoice(v){
+    const s=load(); s.settings=s.settings||{};
+    s.settings.voice=(v==='m'?'m':'f');
+    save(s);
+    return s.settings.voice;
   }
   function micSettings(){
     const s=load(); const st=s.settings||{};
@@ -387,6 +400,6 @@
     return Math.round(scores.reduce((a,b)=>a+b,0)/scores.length);
   }
 
-  w.HNStore={load,save,addXP,bumpStreak,recordAttempt,weakWords,skillAvg,markDay,isDayMarked,markUnit,setPlacement,setSpeed,micSettings,setMicSettings,todayISO,planDayNumber,planLen,planBounds,currentBook,setBook,defaultBookByDate,unitKey,levelOf,focusDay,setFocusDay,selectedDays,setSelectedDays,toggleSelectedDay,recordDayPractice,dayStatus,dayScore,
+  w.HNStore={load,save,addXP,bumpStreak,recordAttempt,weakWords,skillAvg,markDay,isDayMarked,markUnit,setPlacement,setSpeed,getVoice,setVoice,micSettings,setMicSettings,todayISO,planDayNumber,planLen,planBounds,currentBook,setBook,defaultBookByDate,unitKey,levelOf,focusDay,setFocusDay,selectedDays,setSelectedDays,toggleSelectedDay,recordDayPractice,dayStatus,dayScore,
     srsId,srsGetDecks,srsSetDeck,srsReview,srsIntroduce,srsDueCards,srsDueCount,srsNewRemaining,srsStats,srsResetNewCounterIfNeeded};
 })(window);

@@ -338,3 +338,18 @@ canvas.mic-meter{
 .book-seg{margin-top:4px;flex-wrap:wrap}
 .book-seg button{font-size:13px;line-height:1.2;padding:8px 6px}
 .brand small#chrome-book{display:block;font-weight:600;opacity:.8}
+
+/* v6 neural audio / karaoke / voice settings */
+.voice-bar{margin:8px 0 12px}
+.voice-bar .seg{margin:6px 0}
+.voice-note{font-size:.78rem;margin:4px 0 0}
+.line-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.line-acts .btn.sm{min-height:36px;padding:6px 10px;font-size:.82rem}
+.kara-ctrl{gap:8px;margin:0 0 10px;flex-wrap:wrap}
+.line.kara-on{background:color-mix(in srgb,var(--violet) 14%,transparent);border-radius:12px;padding:10px 8px}
+.line.ab-a{outline:2px solid color-mix(in srgb,var(--teal) 70%,transparent);border-radius:12px}
+.line.ab-b{outline:2px dashed color-mix(in srgb,var(--violet) 70%,transparent);border-radius:12px}
+.kara-zh .kara-w{border-radius:4px;padding:0 1px;transition:background .12s,color .12s}
+.kara-zh .kara-w.on{background:color-mix(in srgb,var(--violet) 28%,transparent);color:var(--violet);font-weight:800}
+#prefetch-status{margin-top:6px}
+.voice-panel .skill-row:last-of-type strong{font-variant-numeric:tabular-nums}

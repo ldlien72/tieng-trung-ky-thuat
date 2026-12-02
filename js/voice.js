@@ -337,7 +337,85 @@
     return /[吗嗎呢？?]/.test(zh) || /吗\s*$/.test(zh);
   }
 
+  function f0PairsToPts(arr){
+    const pts=[];
+    if(!arr||!arr.length) return pts;
+    for(let i=0;i+1<arr.length;i+=2){
+      const ms=Number(arr[i]), hz=Number(arr[i+1]);
+      if(isFinite(hz)&&hz>0) pts.push({t:(isFinite(ms)?ms:0)/1000, f0:hz});
+    }
+    return pts;
+  }
+  function rangeOfHz(vals){
+    const hz=(vals||[]).filter(x=>x>0).slice().sort((a,b)=>a-b);
+    if(hz.length<3) return {lo:80,hi:300,ok:false};
+    const lo=hz[Math.floor(hz.length*0.12)]||hz[0];
+    const hi=hz[Math.min(hz.length-1, Math.floor(hz.length*0.90))]||hz[hz.length-1];
+    return {lo:lo, hi:Math.max(lo+20, hi), ok:true};
+  }
+  function nativeRefPoints(meta){
+    const pts=f0PairsToPts(meta&&meta.f0);
+    const rg=rangeOfHz(pts.map(p=>p.f0));
+    const span=Math.max(20, rg.hi-rg.lo);
+    pts.forEach(p=>{ p.norm=clamp((p.f0-rg.lo)/span, 0, 1); });
+    return {pts, range:rg};
+  }
+  function resampleSeries(pts, n){
+    if(!pts||!pts.length) return [];
+    const t0=pts[0].t, t1=pts[pts.length-1].t, span=Math.max(0.04, t1-t0);
+    const out=[];
+    for(let i=0;i<n;i++){
+      const t=t0+span*(n<=1?0:i/(n-1));
+      let j=0;
+      while(j<pts.length-1 && pts[j+1].t<t) j++;
+      const a=pts[j], b=pts[Math.min(j+1, pts.length-1)];
+      const den=Math.max(1e-6, b.t-a.t);
+      const u=clamp((t-a.t)/den, 0, 1);
+      const na=a.norm!=null?a.norm:0.5, nb=b.norm!=null?b.norm:0.5;
+      out.push(na+(nb-na)*u);
+    }
+    return out;
+  }
+  function dtwDist(a, b){
+    const n=a.length, m=b.length;
+    if(!n||!m) return 1;
+    const INF=1e9;
+    let prev=new Float64Array(m+1); prev.fill(INF); prev[0]=0;
+    for(let i=1;i<=n;i++){
+      const cur=new Float64Array(m+1); cur[0]=INF;
+      const ai=a[i-1];
+      for(let j=1;j<=m;j++){
+        const cost=Math.abs(ai-b[j-1]);
+        cur[j]=cost+Math.min(prev[j], cur[j-1], prev[j-1]);
+      }
+      prev=cur;
+    }
+    return prev[m]/(n+m);
+  }
+  function refCharDurs(meta){
+    const words=(meta&&meta.w)||[];
+    const chars=[];
+    words.forEach(w=>{
+      const cs=[...String(w.text||'')].filter(c=>/[\u4e00-\u9fff]/.test(c));
+      const n=Math.max(1, cs.length);
+      const dur=(w.dur||0)/n;
+      if(cs.length) cs.forEach(c=>chars.push({ch:c, dur:dur}));
+      else chars.push({ch:'', dur:w.dur||0});
+    });
+    const tot=chars.reduce((a,x)=>a+x.dur,0)||1;
+    chars.forEach(c=>{ c.frac=c.dur/tot; });
+    return chars;
+  }
+  function endTrendOf(pts){
+    if(!pts||pts.length<3) return 0;
+    const t0=pts[0].t, t1=pts[pts.length-1].t, cut=t0+(t1-t0)*0.7;
+    const last=pts.filter(p=>p.t>=cut && p.norm!=null);
+    if(last.length<3) return 0;
+    return last[last.length-1].norm-last[0].norm;
+  }
+
   function analyzePcm(pcm, sr, targetZh, recognizedZh, opts){
+
     opts=opts||{};
     const frames=framePitch(pcm, sr);
     const range=speakerRange(frames);
@@ -482,19 +560,148 @@
     const overall=Math.round(parts.reduce((a,b)=>a+b[0]*b[1],0)/wsum);
 
     const userPts=frames.filter(f=>f.f0>0).map(f=>({t:f.t, f0:f.f0, norm:normF0(f.f0,range)}));
-    const refPts=syntheticReference(sylsExp, segs, range);
+    let refPts=syntheticReference(sylsExp, segs, range);
+    let refIsNative=false;
+    let nativeVoice='';
+    let nativeScore=null;
+    const refMeta=opts.refMeta||null;
+    if(refMeta && ((refMeta.f0&&refMeta.f0.length>=4) || (refMeta.w&&refMeta.w.length))){
+      const native=nativeRefPoints(refMeta);
+      if(native.pts.length>=3){
+        refPts=native.pts;
+        refIsNative=true;
+        nativeVoice=refMeta.v||'';
+        const N=40;
+        const uSeries=resampleSeries(userPts, N);
+        const rSeries=resampleSeries(refPts, N);
+        const dist=dtwDist(uSeries, rSeries);
+        nativeScore=clamp(Math.round(100-dist*220), 8, 99);
+        const contourTips=[];
+        /* contour mismatches → tips (by relative time buckets = syllables) */
+        if(uSeries.length && rSeries.length && sylOut.length){
+          const bucket=Math.max(1, Math.floor(N/sylOut.length));
+          sylOut.forEach((s,i)=>{
+            const a=i*bucket, b=Math.min(N, (i+1)*bucket);
+            if(b<=a) return;
+            let du=0, dr=0, c=0;
+            for(let k=a;k<b;k++){ du+=uSeries[k]; dr+=rSeries[k]; c++; }
+            if(!c) return;
+            const diff=(du-dr)/c;
+            if(Math.abs(diff)<0.14){
+              s.toneOk=true;
+              if(s.toneBand==='red') s.toneBand='yellow';
+              if(s.toneScore<85){ s.toneScore=Math.max(s.toneScore, 86); s.toneBand='green'; }
+            }else if(diff>0.22){
+              contourTips.push('Chữ <span class="zh">'+esc(s.ch)+'</span> đang cao hơn giọng mẫu — hãy hạ thấp một chút.');
+            }else if(diff<-0.22){
+              contourTips.push('Chữ <span class="zh">'+esc(s.ch)+'</span> đang thấp hơn giọng mẫu — hãy nâng giọng gần hơn người bản ngữ.');
+            }
+          });
+          const toneAvg2=sylOut.length?Math.round(sylOut.reduce((a,b)=>a+b.toneScore,0)/sylOut.length):toneAvg;
+          scores.thanhdieu=toneAvg2;
+        }
+        /* duration / rhythm vs native words */
+        const refChars=refCharDurs(refMeta);
+        const userTot=sylOut.reduce((a,s)=>a+(s.feat.dur||0),0)||durSpeech||1;
+        if(refChars.length && sylOut.length){
+          let rhythmAdj=0;
+          sylOut.forEach((s,i)=>{
+            const rc=refChars[i];
+            if(!rc) return;
+            const uf=(s.feat.dur||0)/userTot;
+            if(s.expect===0 && uf>rc.frac*1.6){
+              rhythmAdj+=10;
+              rhythmTips.push('Chữ <span class="zh">'+esc(s.ch)+'</span> trong giọng mẫu rất ngắn (thanh nhẹ / không nhấn) — bạn đang kéo dài.');
+            }else if(uf>rc.frac*1.85 && rc.frac>0){
+              rhythmAdj+=6;
+              rhythmTips.push('Chữ <span class="zh">'+esc(s.ch)+'</span> dài hơn giọng mẫu. Hãy khớp nhịp từng âm.');
+            }else if(uf<rc.frac*0.45 && s.expect!==0 && rc.frac>0.08){
+              rhythmAdj+=6;
+              rhythmTips.push('Chữ <span class="zh">'+esc(s.ch)+'</span> ngắn hơn giọng mẫu — giữ đủ thời gian cho '+TONE_SHORT[s.expect]+'.');
+            }
+          });
+          if(rhythmAdj){
+            rhythmScore=clamp(rhythmScore-rhythmAdj, 20, 100);
+            scores.trongam=rhythmScore;
+          }
+        }
+        const refDur=Number(refMeta.dur)||0;
+        if(refDur>0.2 && n>=2){
+          const ratio=durSpeech/refDur;
+          if(ratio>1.55){ flowTips.push('Cả câu chậm hơn giọng mẫu khoảng '+Math.round((ratio-1)*100)+'%. Khi thanh đã đúng, hãy đọc liền mạch hơn.'); fluency=clamp(fluency-8,20,100); }
+          else if(ratio<0.62){ flowTips.push('Cả câu nhanh hơn giọng mẫu khoảng '+Math.round((1-ratio)*100)+'%. Hãy chậm lại để khớp nhịp người bản ngữ.'); fluency=clamp(fluency-10,20,100); }
+          scores.luotat=fluency;
+        }
+        /* final intonation vs native */
+        const uEnd=endTrendOf(userPts), rEnd=endTrendOf(refPts);
+        if(Math.abs(uEnd-rEnd)>0.22){
+          if(rEnd< -0.08 && uEnd>0.08){
+            intonation=clamp(intonation-16,20,100);
+            flowTips.push('Giọng mẫu hạ nhẹ ở cuối câu, bạn đang lên giọng. Hãy kết nhẹ hơn.');
+          }else if(rEnd>0.08 && uEnd< -0.12){
+            intonation=clamp(intonation-14,20,100);
+            flowTips.push('Giọng mẫu hơi lên ở cuối (thường gặp câu hỏi), bạn đang hạ giọng.');
+          }else {
+            intonation=clamp(intonation-8,20,100);
+            flowTips.push('Ngữ điệu cuối câu khác giọng mẫu. Nghe lại và bắt chước hướng đi của đường thanh cuối.');
+          }
+          scores.ngudieu=intonation;
+        }else if(nativeScore>=80){
+          intonation=clamp(intonation+4,20,100);
+          scores.ngudieu=intonation;
+        }
+        scores.banngu=nativeScore;
+        /* recompute overall with native-likeness */
+        const parts2=[];
+        if(scores.phatam!=null) parts2.push([scores.phatam,0.28]);
+        parts2.push([scores.thanhdieu,0.24]);
+        parts2.push([scores.trongam,0.12]);
+        parts2.push([scores.ngudieu,0.10]);
+        parts2.push([scores.luotat,0.10]);
+        parts2.push([scores.banngu,0.16]);
+        const w2=parts2.reduce((a,b)=>a+b[1],0);
+        /* overwrite overall declared below via return */
+        const nativeOverall=Math.round(parts2.reduce((a,b)=>a+b[0]*b[1],0)/w2);
+        /* stitch tips: keep tone + new rhythm/flow, cap */
+        const more=[].concat(toneTips.slice(0,3), contourTips.slice(0,3), rhythmTips.slice(0,2), flowTips.slice(0,3));
+        if(nativeScore>=88 && !more.length) more.push('Đường thanh và nhịp khá gần giọng mẫu bản ngữ. Giữ đều như vậy.');
+        else if(nativeScore<60) more.unshift('So với giọng mẫu, độ giống người bản ngữ còn thấp — nghe mẫu chậm 0,6× rồi nói theo (shadowing).');
+        tips.length=0;
+        if(!range.ok) tips.push('Đường thanh (F0) hơi yếu — hãy nói gần mic hơn, rõ từng chữ, để máy ước lượng thanh điệu tốt hơn.');
+        more.forEach(x=>tips.push(x));
+        /* replace overall */
+        scores._nativeOverall=nativeOverall;
+      }
+    }
+
+    const finalOverall=(scores._nativeOverall!=null)?scores._nativeOverall:overall;
 
     return {
-      scores, overall, tips, syls:sylOut, segs, range, frames, userPts, refPts,
+      scores, overall:finalOverall, tips, syls:sylOut, segs, range, frames, userPts, refPts,
       rate, question:q, duration:durSpeech, target:targetZh, recognized:recognizedZh||'',
-      disclaimer:'Phân tích thanh điệu, trọng âm và ngữ điệu là ước lượng ngay trên máy (không gửi máy chủ), không thay được giáo viên.'
+      refIsNative, nativeVoice, nativeScore,
+      disclaimer: refIsNative
+        ? 'So sánh với giọng mẫu neural (Microsoft Xiaoxiao/Yunxi). Đường thanh đã chuẩn hóa theo nửa cung để nam/nữ dùng chung. Đây là ước lượng trên máy, không thay được giáo viên.'
+        : 'Phân tích thanh điệu, trọng âm và ngữ điệu là ước lượng ngay trên máy (không gửi máy chủ), không thay được giáo viên.'
     };
   }
 
+  function normTimeList(list){
+    if(!list||!list.length) return [];
+    const t0=list[0].t, t1=list[list.length-1].t, span=Math.max(0.04, t1-t0);
+    return list.map(p=>Object.assign({}, p, {t:(p.t-t0)/span}));
+  }
   function pitchChartSVG(analysis, width, height){
     const W=width||300, H=height||118, padL=28, padR=8, padT=10, padB=22;
-    const pts=analysis.userPts||[], ref=analysis.refPts||[], segs=analysis.segs||[];
+    let pts=analysis.userPts||[], ref=analysis.refPts||[], segs=analysis.segs||[];
     if(!pts.length && !ref.length) return '<p class="muted">Không vẽ được đường thanh — chưa bắt được F0.</p>';
+    /* overlay in normalized time so user vs native align despite different duration / pitch range */
+    if(pts.length && ref.length){
+      const u0=pts[0].t, u1=pts[pts.length-1].t, us=Math.max(0.04,u1-u0);
+      segs=segs.map(sg=>({t0:(sg.t0-u0)/us, t1:(sg.t1-u0)/us}));
+      pts=normTimeList(pts);
+      ref=normTimeList(ref);
+    }
     const t0=Math.min.apply(null, (pts.length?pts:[ref[0]]).map(p=>p.t).concat(ref.map(p=>p.t)));
     const t1=Math.max.apply(null, (pts.length?pts:[ref[0]]).map(p=>p.t).concat(ref.map(p=>p.t)));
     const span=Math.max(0.05, t1-t0);
@@ -526,7 +733,7 @@
       (ref.length?'<path d="'+path(ref)+'" fill="none" stroke="var(--violet)" stroke-width="1.6" stroke-dasharray="4 3" opacity=".85"/>':'')+
       (pts.length?'<path d="'+path(pts)+'" fill="none" stroke="var(--teal)" stroke-width="2.2"/>':'')+
       '</svg>'+
-      '<p class="legend pitch-leg"><span><i style="background:var(--teal)"></i>Giọng bạn</span><span><i style="background:var(--violet);opacity:.7"></i>Hình mẫu (theo thanh cần đọc)</span></p>';
+      '<p class="legend pitch-leg"><span><i style="background:var(--teal)"></i>Giọng bạn</span><span><i style="background:var(--violet);opacity:.7"></i>'+(analysis.refIsNative?('Giọng mẫu bản ngữ'+((/Yunxi|male/i.test(analysis.nativeVoice||''))?' (nam)':(/Xiaoxiao|female/i.test(analysis.nativeVoice||''))?' (nữ)':'')):('Hình mẫu (theo thanh cần đọc)'))+'</span></p>';
   }
 
   function renderPanel(analysis, opts){
@@ -546,7 +753,8 @@
       ['Thanh điệu', sc.thanhdieu],
       ['Trọng âm / nhịp', sc.trongam],
       ['Ngữ điệu', sc.ngudieu],
-      ['Lưu loát', sc.luotat]
+      ['Lưu loát', sc.luotat],
+      ['Giống bản ngữ', sc.banngu]
     ].filter(r=>r[1]!=null).map(r=>{
       const band=r[1]>=85?'green':r[1]>=60?'yellow':'red';
       return '<div class="skill-row"><span>'+esc(r[0])+'</span><div class="bar"><span style="width:'+r[1]+'%"></span></div><strong class="'+band+'">'+r[1]+'%</strong></div>';
@@ -557,7 +765,7 @@
     ).join('');
     const tips=(analysis.tips||[]).slice(0,6).map(t=>'<li>'+t+'</li>').join('');
     return '<div class="voice-panel">'+
-      '<h3>Phân tích thanh điệu &amp; ngữ điệu</h3>'+
+      '<h3>'+(analysis.refIsNative?'So với giọng mẫu bản ngữ':'Phân tích thanh điệu &amp; ngữ điệu')+'</h3>'+
       '<p class="muted">'+esc(analysis.disclaimer)+'</p>'+
       rows+
       '<p class="muted" style="margin-top:8px">Màu chữ bên dưới theo <strong>thanh điệu ước lượng</strong> (so với thanh cần đọc, đã tính biến thanh 3+3, 不, 一):</p>'+
@@ -945,7 +1153,7 @@
     DEFAULTS, getSettings, setSettings,
     rms, yin, classifyTone, applySandhi, expectedSyllables, analyzePcm,
     createVad, framePitch, speakerRange, normalizeFeat, contourFeatures, segmentSyllables,
-    renderPanel, pitchChartSVG, TONE_VI, TONE_SHORT,
+    renderPanel, pitchChartSVG, TONE_VI, TONE_SHORT, dtwDist, resampleSeries,
     startSession, endSession, toggle,
     isActive:()=>sess.active,
     drawMeter
