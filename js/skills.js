@@ -673,7 +673,7 @@
     const m=st.conv;
     if(!m.sid){
       const items=w.HN_SCENARIOS||[];
-      const groups={'greetings':'Chào hỏi','intro':'Giới thiệu','daily':'Sinh hoạt','shopping':'Mua sắm','work':'Công ty (giáo trình)','factory':'Nhà máy (bổ sung)'};
+      const groups={'greetings':'Chào hỏi','intro':'Giới thiệu','daily':'Sinh hoạt','shopping':'Mua sắm','work':'Công ty (giáo trình)','factory':'Nhà máy (bổ sung)','boya':'Quyển 3 · Boya Sơ cấp 1 (theo 课文)'};
       let html=crumbs('Hội thoại')+'<div class="hero"><h1>Hội thoại đối đáp tự nhiên</h1>'+
         '<p>Ứng dụng nói trước (TTS), bạn đáp bằng giọng hoặc gõ. Máy chấp nhận nhiều cách nói tự nhiên, góp ý kiểu formal / văn nói, rồi rẽ nhánh tiếp.</p>'+
         '<p class="muted">Không dùng mạng máy chủ. Tình huống lấy từ hội thoại giáo trình và câu/từ Excel hoặc từ nhà máy (có nhãn bổ sung).</p></div>'+insecureNotice();
@@ -682,7 +682,7 @@
         if(!list.length) return;
         html+='<div class="card"><h3>'+esc(groups[k])+'</h3>'+list.map(s=>
           '<a class="rowlink" href="#/hoi-thoai-tn/'+esc(s.id)+'"><div class="badge">'+(s.src==='bosung'?'＋':'📘')+'</div><div class="grow"><strong>'+esc(s.title)+'</strong><span class="muted"><span class="zh">'+esc(s.title_zh)+'</span>'+
-          (s.src==='bosung'?' · bổ sung':' · Bài '+(s.lesson||''))+' · cấp '+s.level+'</span></div></a>'
+          (s.src==='bosung'?' · bổ sung':(s.book==='q3'?' · Boya Bài ':' · Bài ')+(s.lesson||''))+' · cấp '+s.level+'</span></div></a>'
         ).join('')+'</div>';
       });
       return html;
@@ -703,7 +703,7 @@
     }
     const expects=node.expect||[];
     return crumbs('Hội thoại')+'<div class="hero"><h1>'+esc(sc.title)+' <span class="zh">'+esc(sc.title_zh)+'</span></h1>'+
-      (sc.src==='bosung'?'<p class="meta">Tài liệu bổ sung'+(sc.note?(' — '+sc.note):'')+'</p>':'<p class="meta">Theo hội thoại Bài '+sc.lesson+'</p>')+'</div>'+
+      (sc.src==='bosung'?'<p class="meta">Tài liệu bổ sung'+(sc.note?(' — '+sc.note):'')+'</p>':'<p class="meta">Theo hội thoại '+(sc.book==='q3'?'Boya Bài ':'Bài ')+sc.lesson+(sc.book==='q3'?' · nghĩa tiếng Việt: dịch tham khảo (bổ sung)':'')+'</p>')+'</div>'+
       '<div class="chat">'+hist+'</div>'+
       '<div class="card"><p class="muted">'+esc(node.hint||'Hãy đáp lại.')+' Máy đọc câu trước, rồi tự mở mic. Nhấn lần nữa để dừng, hoặc gõ.</p>'+insecureNotice()+
       HNSpeech.speakCardHTML('','','',{mode:'convo',skill:'hoithoai',kind:'convo'})+

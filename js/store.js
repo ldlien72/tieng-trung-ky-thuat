@@ -17,9 +17,11 @@
       attempts:[],
       wordScores:{},
       skillHist:{phatam:[],tuvung:[],hoithoai:[],nghe:[],nguphap:[],viet:[],doc:[],nho:[]},
-      settings:{speed:1.0, voice:'f', dailyMin:15, role:'factory', srsNewPerDay:15, srsDecks:{textbook:true,hsk1:true}, focusDay:null, selectedDays:[], micSensitivity:'medium', micSilenceMs:2000, book:null, focusDayQ2:null, selectedDaysQ2:[]},
+      settings:{speed:1.0, voice:'f', dailyMin:15, role:'factory', srsNewPerDay:15, srsDecks:{textbook:true,hsk1:true}, focusDay:null, selectedDays:[], micSensitivity:'medium', micSilenceMs:2000, book:null, focusDayQ3:null, selectedDaysQ3:[], focusDayQ2:null, selectedDaysQ2:[]},
       daysQ2:{},
       dayPracticeQ2:{},
+      daysQ3:{},
+      dayPracticeQ3:{},
       selfMode:false,
       srsCards:{},
       srsNewToday:{iso:'',n:0},
@@ -50,6 +52,9 @@
     if(!Array.isArray(s.settings.selectedDaysQ2)) s.settings.selectedDaysQ2=[];
     s.daysQ2=s.daysQ2||{};
     s.dayPracticeQ2=s.dayPracticeQ2||{};
+    if(!Array.isArray(s.settings.selectedDaysQ3)) s.settings.selectedDaysQ3=[];
+    s.daysQ3=s.daysQ3||{};
+    s.dayPracticeQ3=s.dayPracticeQ3||{};
     return s;
   }
   function save(s){ localStorage.setItem(KEY,JSON.stringify(s)); }
@@ -166,29 +171,31 @@
     save(s);
   }
   function defaultBookByDate(){
-    return todayISO()<'2026-12-30'?'q1':'q2';
+    const t=todayISO();
+    return t<'2026-12-30'?'q1':(t<'2027-02-13'?'q2':'q3');
   }
   function currentBook(){
     const s=load();
     const b=s.settings&&s.settings.book;
-    if(b==='q1'||b==='q2') return b;
+    if(b==='q1'||b==='q2'||b==='q3') return b;
     return defaultBookByDate();
   }
   function setBook(id){
     const s=load();
     s.settings=s.settings||{};
-    s.settings.book=(id==='q2')?'q2':'q1';
+    s.settings.book=(id==='q2'||id==='q3')?id:'q1';
     save(s);
     if(w.HNBooks) HNBooks.apply(s.settings.book);
     return s.settings.book;
   }
   function planLen(book){
     book=book||currentBook();
-    return book==='q2'?45:30;
+    return (book==='q2'||book==='q3')?45:30;
   }
   function planBounds(book){
     book=book||currentBook();
     if(book==='q2') return {start:new Date(2026,11,30), end:new Date(2027,1,12), days:45};
+    if(book==='q3') return {start:new Date(2027,1,13), end:new Date(2027,2,29), days:45};
     return {start:new Date(2026,10,30), end:new Date(2026,11,29), days:30};
   }
   function planDayNumber(book){
@@ -203,16 +210,18 @@
   function dayStore(s, book){
     book=book||currentBook();
     if(book==='q2') return s.daysQ2||(s.daysQ2={});
+    if(book==='q3') return s.daysQ3||(s.daysQ3={});
     return s.days;
   }
   function practiceStore(s, book){
     book=book||currentBook();
     if(book==='q2') return s.dayPracticeQ2||(s.dayPracticeQ2={});
+    if(book==='q3') return s.dayPracticeQ3||(s.dayPracticeQ3={});
     return s.dayPractice||(s.dayPractice={});
   }
   function unitKey(day, skill, book){
     book=book||currentBook();
-    return (book==='q2'?'q2-':'')+'d'+day+'-'+skill;
+    return (book==='q2'?'q2-':(book==='q3'?'q3-':''))+'d'+day+'-'+skill;
   }
 
 
@@ -333,7 +342,8 @@
   function focusDay(){
     const s=load();
     const max=planLen();
-    const f=currentBook()==='q2'?(s.settings&&s.settings.focusDayQ2):(s.settings&&s.settings.focusDay);
+    const bk=currentBook();
+    const f=bk==='q2'?(s.settings&&s.settings.focusDayQ2):(bk==='q3'?(s.settings&&s.settings.focusDayQ3):(s.settings&&s.settings.focusDay));
     if(f>=1 && f<=max) return Number(f);
     return planDayNumber();
   }
@@ -342,13 +352,15 @@
     s.settings=s.settings||{};
     const val=(n==null||n==='')?null:Number(n);
     if(currentBook()==='q2') s.settings.focusDayQ2=val;
+    else if(currentBook()==='q3') s.settings.focusDayQ3=val;
     else s.settings.focusDay=val;
     save(s);
   }
   function selectedDays(){
     const s=load();
     const max=planLen();
-    const a=currentBook()==='q2'?(s.settings&&s.settings.selectedDaysQ2):(s.settings&&s.settings.selectedDays);
+    const bk=currentBook();
+    const a=bk==='q2'?(s.settings&&s.settings.selectedDaysQ2):(bk==='q3'?(s.settings&&s.settings.selectedDaysQ3):(s.settings&&s.settings.selectedDays));
     return Array.isArray(a)?a.map(Number).filter(n=>n>=1&&n<=max).sort((x,y)=>x-y):[];
   }
   function setSelectedDays(arr){
@@ -357,6 +369,7 @@
     const max=planLen();
     const val=[...new Set((arr||[]).map(Number).filter(n=>n>=1&&n<=max))].sort((a,b)=>a-b);
     if(currentBook()==='q2') s.settings.selectedDaysQ2=val;
+    else if(currentBook()==='q3') s.settings.selectedDaysQ3=val;
     else s.settings.selectedDays=val;
     save(s);
   }
@@ -385,14 +398,14 @@
   function dayStatus(n){
     const s=load();
     if(dayStore(s)[String(n)]) return 'done';
-    const hasUnit=Object.keys(s.units||{}).some(k=>k.indexOf((currentBook()==='q2'?'q2-d':'d')+n+'-')===0);
+    const hasUnit=Object.keys(s.units||{}).some(k=>k.indexOf((currentBook()==='q2'?'q2-d':(currentBook()==='q3'?'q3-d':'d'))+n+'-')===0);
     const pr=practiceStore(s)[String(n)];
     if(hasUnit||(pr&&pr.sessions)) return 'progress';
     return 'new';
   }
   function dayScore(n){
     const s=load();
-    const units=Object.keys(s.units||{}).filter(k=>k.indexOf((currentBook()==='q2'?'q2-d':'d')+n+'-')===0).map(k=>s.units[k]);
+    const units=Object.keys(s.units||{}).filter(k=>k.indexOf((currentBook()==='q2'?'q2-d':(currentBook()==='q3'?'q3-d':'d'))+n+'-')===0).map(k=>s.units[k]);
     const pr=practiceStore(s)[String(n)];
     const scores=units.map(u=>u&&u.score).filter(v=>typeof v==='number');
     if(pr && typeof pr.best==='number') scores.push(pr.best);

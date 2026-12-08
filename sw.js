@@ -1,5 +1,5 @@
 /* Service worker — cache all local assets for offline use */
-const CACHE='ttkt-v6';
+const CACHE='ttkt-v7';
 const AUDIO_CACHE='ttkt-audio-v6';
 const ASSETS=[
   './',
@@ -11,6 +11,9 @@ const ASSETS=[
   './js/quizzes-q2.js',
   './js/books.js',
   './js/data-q2.js',
+  './js/data-q3.js',
+  './js/quizzes-q3.js',
+  './js/scenarios-q3.js',
   './js/store.js',
   './js/audio-index.js',
   './js/audio.js',

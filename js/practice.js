@@ -194,7 +194,7 @@
   function bookBar(){
     if(!(w.HNBooks&&HNStore.currentBook)) return '';
     const cur=HNStore.currentBook();
-    return '<div class="seg book-seg">'+['q1','q2'].map(id=>{
+    return '<div class="seg book-seg">'+['q1','q2','q3'].map(id=>{
       const m=HNBooks.META[id];
       return '<button type="button" data-act="book-set" data-val="'+id+'" class="'+(cur===id?'on':'')+'">'+m.short+' · '+m.lessonsHint+'</button>';
     }).join('')+'</div>';
@@ -367,7 +367,7 @@
     (st.days||[]).forEach(d=>HNStore.recordDayPractice(d, avg, arr.length));
     if(st.mode==='weekly'){
       const s=HNStore.load(); s.quizScores=s.quizScores||{};
-      s.quizScores['luyen-tuan-'+((st.title||'').replace(/\D/g,'')||'?')]={pct:avg,ok:arr.filter(x=>x>=80).length,total:arr.length,at:HNStore.todayISO()};
+      s.quizScores[((HNStore.currentBook&&HNStore.currentBook()==='q3')?'q3-':'')+'luyen-tuan-'+((st.title||'').replace(/\D/g,'')||'?')]={pct:avg,ok:arr.filter(x=>x>=80).length,total:arr.length,at:HNStore.todayISO()};
       HNStore.save(s);
     }
     return crumbs(st.title)+'<div class="hero center"><h1>Hết lượt</h1>'+
