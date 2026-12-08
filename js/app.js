@@ -9,9 +9,9 @@
   ];
   const TEST_DAYS_Q1={7:'kt-tuan-1',14:'kt-tuan-2',21:'kt-tuan-3',29:'kt-cuoi'};
   const D=()=>w.HN_DATA;
-  const QZ=()=>Object.assign({}, w.HN_QUIZZES||{}, w.HN_QUIZZES_Q2||{}, w.HN_QUIZZES_Q3||{}, (D()&&D().quizzes)||{});
-  function lessonQuizId(n){ return (currentBk()==='q3'?'q3-luyen-':'luyen-')+n; }
-  function testDays(){ return (D()&&D().tests)|| ((currentBk()==='q2'||currentBk()==='q3')?{}:TEST_DAYS_Q1); }
+  const QZ=()=>Object.assign({}, w.HN_QUIZZES||{}, w.HN_QUIZZES_Q2||{}, w.HN_QUIZZES_Q3||{}, w.HN_QUIZZES_Q4||{}, (D()&&D().quizzes)||{});
+  function lessonQuizId(n){ const b=currentBk(); return ((b==='q3'||b==='q4')?b+'-luyen-':'luyen-')+n; }
+  function testDays(){ return (D()&&D().tests)|| ((currentBk()==='q2'||currentBk()==='q3'||currentBk()==='q4')?{}:TEST_DAYS_Q1); }
   function currentBk(){ return (w.HNStore&&HNStore.currentBook)?HNStore.currentBook():'q1'; }
   function planN(){ return (w.HNStore&&HNStore.planLen)?HNStore.planLen():((D().plan||[]).length||30); }
   function markedCount(){
@@ -27,14 +27,18 @@
     if(!(w.HNBooks&&HNStore.currentBook)) return '';
     const cur=currentBk();
     const today=HNStore.todayISO();
-    const tip=cur==='q3'
-      ? '<p class="muted">Quyển 3 · Boya Hán ngữ Sơ cấp 1 (30 bài) — kế hoạch 45 ngày 13/02/2027–29/03/2027. Nghĩa câu hội thoại là dịch tham khảo (bổ sung).</p>'
+    const tip=cur==='q4'
+      ? '<p class="muted">Quyển 4 · Boya Hán ngữ Sơ cấp 2 (25 bài, bản tiếng Việt) — kế hoạch 45 ngày 30/03/2027–13/05/2027. Nghĩa câu 课文 là dịch tham khảo (bổ sung).</p>'
+      : cur==='q3'
+      ? '<p class="muted">Quyển 3 · Boya Hán ngữ Sơ cấp 1 (30 bài) — kế hoạch 45 ngày 13/02/2027–29/03/2027. Nghĩa câu hội thoại là dịch tham khảo (bổ sung). Quyển 4 (Boya Sơ cấp 2) từ 30/03/2027.</p>'
       : today<'2026-12-30'
       ? '<p class="muted">Hôm nay vẫn trong lịch Quyển 1 (đến 29/12). Quyển 2 mở tự do — kế hoạch 45 ngày bắt đầu 30/12/2026. Quyển 3 (Boya) từ 13/02/2027.</p>'
       : today<'2027-02-13'
       ? '<p class="muted">Lịch gợi ý đã chuyển sang Quyển 2 (30/12/2026–12/02/2027). Quyển 1 vẫn mở để ôn. Quyển 3 (Boya) bắt đầu 13/02/2027.</p>'
-      : '<p class="muted">Lịch gợi ý đã chuyển sang Quyển 3 · Boya Sơ cấp 1 (13/02–29/03/2027). Quyển 1, 2 vẫn mở để ôn.</p>';
-    return '<div class="seg book-seg">'+['q1','q2','q3'].map(id=>{
+      : today<'2027-03-30'
+      ? '<p class="muted">Lịch gợi ý đã chuyển sang Quyển 3 · Boya Sơ cấp 1 (13/02–29/03/2027). Quyển 1, 2 vẫn mở để ôn.</p>'
+      : '<p class="muted">Lịch gợi ý đã chuyển sang Quyển 4 · Boya Sơ cấp 2 (30/03–13/05/2027). Quyển 1–3 vẫn mở để ôn.</p>';
+    return '<div class="seg book-seg">'+['q1','q2','q3','q4'].map(id=>{
       const m=HNBooks.META[id];
       return '<button type="button" data-act="book-set" data-val="'+id+'" class="'+(cur===id?'on':'')+'">'+m.short+' · '+m.lessonsHint+'</button>';
     }).join('')+'</div>'+tip;
@@ -534,7 +538,9 @@
         '<span class="muted">'+esc(L.title_py)+' — '+esc(L.title_vi)+'</span></div></a>';
     }).join('');
     const bm=D().bookMeta||{};
-    const head=currentBk()==='q3'
+    const head=currentBk()==='q4'
+      ? '<div class="hero"><h1>25 bài Boya Sơ cấp 2</h1><p class="muted">Quyển 4 · 博雅汉语 初级起步篇 II (bản tiếng Việt). Nghĩa câu 课文: dịch tham khảo (bổ sung).</p></div>'
+      : currentBk()==='q3'
       ? '<div class="hero"><h1>30 bài Boya Sơ cấp 1</h1><p class="muted">Quyển 3 · 博雅汉语 初级起步篇 I (V3). Nghĩa câu: dịch tham khảo (bổ sung).</p></div>'
       : currentBk()==='q2'
       ? '<div class="hero"><h1>15 bài giáo trình</h1><p class="muted">Tập 1 Quyển hạ · ISBN '+esc(D().meta.isbn)+'</p></div>'
@@ -553,6 +559,9 @@
       ' <span class="zh hanzi">'+esc(ln.zh)+'</span><div class="py">'+esc(ln.py)+'</div><div class="muted">'+esc(ln.vi)+'</div></div></div>').join('')+'</div>').join('');
     const gram=(L.grammar||[]).map(g=>'<div class="box grammar"><h2>'+esc(g.title)+'</h2><p>'+esc(g.body)+'</p>'+
       (g.examples||[]).map(ex=>'<p>'+HNSpeech.playBtn(ex.zh)+' <span class="zh hanzi">'+esc(ex.zh)+'</span><br><span class="py">'+esc(ex.py)+'</span> — '+esc(ex.vi)+'</p>').join('')+'</div>').join('');
+    const reading=(L.reading||[]).map(r=>'<div class="card reading"><h2>扩展阅读 · Bài đọc thêm'+(r.title&&r.title!=='扩展阅读'?(' — <span class="zh">'+esc(r.title)+'</span>'):'')+'</h2>'+
+      '<p class="muted">Pinyin bài đọc sinh tự động (bổ sung).</p>'+
+      (r.lines||[]).map(ln=>'<div class="line"><div>'+HNSpeech.playBtn(ln.zh)+' <span class="zh hanzi">'+esc(ln.zh)+'</span><div class="py">'+esc(ln.py)+'</div></div></div>').join('')+'</div>').join('');
     const phon=(L.phonetics||[]).map(p=>'<div class="box"><h2>'+esc(p.title)+'</h2><p>'+esc(p.body)+'</p></div>').join('');
     const bonus=(L.bonus&&L.bonus.length)?'<div class="box bonus"><h2>Từ bổ sung — nhà máy</h2>'+(L.bonus_note?'<p>'+esc(L.bonus_note)+'</p>':'')+
       (L.bonus||[]).map(v=>'<div class="voc-item">'+HNSpeech.playBtn(v.hanzi)+'<div class="grow"><div class="zh hanzi">'+esc(v.hanzi)+'</div><div class="py">'+esc(v.py)+'</div><div>'+esc(v.vi)+'</div></div></div>').join('')+'</div>':'';
@@ -563,7 +572,7 @@
       '<a class="btn ghost block" href="#/quiz/'+lessonQuizId(n)+'">Luyện tập bài '+n+'</a></div>'+
       (audio?'<p style="margin-top:10px"><a href="'+esc(audio.view)+'" target="_blank" rel="noopener">Mở MP3 giáo trình trên Drive</a></p>':'')+
       '</div>'+dlg+'<div class="card"><h2>Từ mới</h2>'+voc+'</div>'+
-      ((L.proper&&L.proper.length)?'<div class="card"><h2>专有名词 · Danh từ riêng</h2>'+L.proper.map(x=>'<p>'+esc(x)+'</p>').join('')+'</div>':'')+phon+gram+bonus;
+      ((L.proper&&L.proper.length)?'<div class="card"><h2>专有名词 · Danh từ riêng</h2>'+L.proper.map(x=>'<p>'+esc(x)+'</p>').join('')+'</div>':'')+phon+gram+reading+bonus;
   }
 
   function voiceBar(){
@@ -656,7 +665,7 @@
       return '<a class="rowlink" href="#/quiz/'+id+'"><div class="badge">'+(extra||'📝')+'</div><div class="grow"><strong>'+esc(q.title)+
         '</strong><span class="muted">'+q.count+' câu · '+(sc?('Lần gần nhất '+sc.pct+'% ('+sc.at+')'):'Chấm tự động, làm lại không giới hạn')+'</span></div>'+mark+'</a>';
     }
-    const weeks=(D().weeks||((currentBk()==='q2'||currentBk()==='q3')?[]:[
+    const weeks=(D().weeks||((currentBk()==='q2'||currentBk()==='q3'||currentBk()==='q4')?[]:[
       {n:1,label:'Tuần 1 · Bài 1–3'},{n:2,label:'Tuần 2 · Bài 4–7'},{n:3,label:'Tuần 3 · Bài 8–11'},{n:4,label:'Tuần 4 · Bài 12–15'}
     ]));
     const official=Object.keys(testDays()).sort((a,b)=>Number(a)-Number(b)).map((d,i,arr)=>{
@@ -674,7 +683,7 @@
   const quizMem={id:null,i:0,picked:null,answers:[],questions:null};
   function startQuiz(id){
     const q=QZ()[id]; if(!q) return;
-    quizMem.id=id; quizMem.i=0; quizMem.picked=null; quizMem.answers=[];
+    quizMem.id=id; quizMem.i=0; quizMem.picked=null; quizMem.answers=[]; quizMem.busy=false;
     quizMem.questions=q.questions.map(item=>{
       const copy=Object.assign({}, item);
       if(copy.tokens) copy._bank=shuffle(copy.tokens.slice());
@@ -962,7 +971,9 @@
   }
 
   function quizGradeAndNext(){
+    if(quizMem.busy) return; /* chặn bấm chấm 2 lần khi đang chuyển câu */
     const item=quizMem.questions[quizMem.i];
+    if(!item) return;
     let good=false, user='';
     const fb=document.getElementById('qfb');
     if(item.type==='mc'||item.type==='listen'){
@@ -986,8 +997,9 @@
       good=toks.join('')===item.tokens.join('');
     }
     quizMem.answers.push({good,user});
+    quizMem.busy=true;
     if(fb) fb.innerHTML=good?'<p class="ok-msg">Đúng.</p>':'<p>Chưa đúng. Đáp án: <strong>'+safeHtml(String(item.explain||item.answer||(item.tokens||[]).join(' ')))+'</strong></p>';
-    setTimeout(()=>{ quizMem.i++; quizMem.picked=null; render(); }, good?350:900);
+    setTimeout(()=>{ quizMem.busy=false; quizMem.i++; quizMem.picked=null; render(); }, good?350:900);
   }
 
   function onClick(e){

@@ -49,3 +49,15 @@ Quyển 3 — Boya Hán ngữ Sơ cấp 1 (v7)
   Pinyin câu Bài 26, 29 và câu ví dụ ngữ pháp sinh tự động (bổ sung).
 - Giọng nữ/nam (Xiaoxiao/Yunxi) và đường cao độ mẫu cho mọi câu, từ mới của Quyển 3.
 - Tiến độ Quyển 3 lưu riêng (daysQ3, dayPracticeQ3, focusDayQ3, selectedDaysQ3, khóa q3-…) trong hanngu1_elsa_v1.
+
+Quyển 4 — Boya Hán ngữ Sơ cấp 2 (v8)
+------------------------------------
+- Chọn "Quyển 4 · Boya2 1–25" ở thanh chọn quyển (Bài học, Hôm nay, Kiểm tra, Chọn ngày).
+- 25 bài 博雅汉语 初级起步篇 II (bản tiếng Việt): 课文, từ mới (pinyin, từ loại, Âm Hán Việt, nghĩa tiếng Việt),
+  điểm ngữ pháp kèm giải thích tiếng Việt, tên riêng, bảng tổng kết đơn nguyên và 扩展阅读 (bài đọc thêm).
+- Kế hoạch 45 ngày 30/03/2027–13/05/2027: 30 buổi học (Bài 1–20 mỗi bài 1 buổi, Bài 21–25 mỗi bài 2 buổi),
+  6 ngày ôn, 6 đề tuần, tổng ôn, đề cuối khóa, tổng kết.
+- Sách không in bản dịch câu 课文: nghĩa tiếng Việt của câu là dịch tham khảo (bổ sung).
+  Pinyin câu ví dụ ngữ pháp, bài đọc thêm và vài câu 课文 sinh tự động (bổ sung).
+- Giọng nữ/nam (Xiaoxiao/Yunxi) và đường cao độ mẫu cho từ mới, câu 课文, câu ví dụ và bài đọc thêm của Quyển 4.
+- Tiến độ Quyển 4 lưu riêng (daysQ4, dayPracticeQ4, focusDayQ4, selectedDaysQ4, khóa q4-…) trong hanngu1_elsa_v1.
