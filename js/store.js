@@ -177,31 +177,32 @@
   }
   function defaultBookByDate(){
     const t=todayISO();
-    return t<'2026-12-30'?'q1':(t<'2027-02-13'?'q2':(t<'2027-03-30'?'q3':'q4'));
+    return t<'2026-12-30'?'q1':(t<'2027-02-13'?'q2':(t<'2027-03-30'?'q3':(t<'2027-05-14'?'q4':'q5')));
   }
   function currentBook(){
     const s=load();
     const b=s.settings&&s.settings.book;
-    if(b==='q1'||b==='q2'||b==='q3'||b==='q4') return b;
+    if(b==='q1'||b==='q2'||b==='q3'||b==='q4'||b==='q5') return b;
     return defaultBookByDate();
   }
   function setBook(id){
     const s=load();
     s.settings=s.settings||{};
-    s.settings.book=(id==='q2'||id==='q3'||id==='q4')?id:'q1';
+    s.settings.book=(id==='q2'||id==='q3'||id==='q4'||id==='q5')?id:'q1';
     save(s);
     if(w.HNBooks) HNBooks.apply(s.settings.book);
     return s.settings.book;
   }
   function planLen(book){
     book=book||currentBook();
-    return (book==='q2'||book==='q3'||book==='q4')?45:30;
+    return (book==='q2'||book==='q3'||book==='q4'||book==='q5')?45:30;
   }
   function planBounds(book){
     book=book||currentBook();
     if(book==='q2') return {start:new Date(2026,11,30), end:new Date(2027,1,12), days:45};
     if(book==='q3') return {start:new Date(2027,1,13), end:new Date(2027,2,29), days:45};
     if(book==='q4') return {start:new Date(2027,2,30), end:new Date(2027,4,13), days:45};
+    if(book==='q5') return {start:new Date(2027,4,14), end:new Date(2027,5,27), days:45};
     return {start:new Date(2026,10,30), end:new Date(2026,11,29), days:30};
   }
   function planDayNumber(book){
@@ -218,6 +219,7 @@
     if(book==='q2') return s.daysQ2||(s.daysQ2={});
     if(book==='q3') return s.daysQ3||(s.daysQ3={});
     if(book==='q4') return s.daysQ4||(s.daysQ4={});
+    if(book==='q5') return s.daysQ5||(s.daysQ5={});
     return s.days;
   }
   function practiceStore(s, book){
@@ -225,11 +227,12 @@
     if(book==='q2') return s.dayPracticeQ2||(s.dayPracticeQ2={});
     if(book==='q3') return s.dayPracticeQ3||(s.dayPracticeQ3={});
     if(book==='q4') return s.dayPracticeQ4||(s.dayPracticeQ4={});
+    if(book==='q5') return s.dayPracticeQ5||(s.dayPracticeQ5={});
     return s.dayPractice||(s.dayPractice={});
   }
   function unitKey(day, skill, book){
     book=book||currentBook();
-    return (book==='q2'?'q2-':(book==='q3'?'q3-':(book==='q4'?'q4-':'')))+'d'+day+'-'+skill;
+    return (book==='q2'?'q2-':(book==='q3'?'q3-':(book==='q4'?'q4-':(book==='q5'?'q5-':''))))+'d'+day+'-'+skill;
   }
 
 
@@ -351,7 +354,7 @@
     const s=load();
     const max=planLen();
     const bk=currentBook();
-    const f=bk==='q2'?(s.settings&&s.settings.focusDayQ2):(bk==='q3'?(s.settings&&s.settings.focusDayQ3):(bk==='q4'?(s.settings&&s.settings.focusDayQ4):(s.settings&&s.settings.focusDay)));
+    const f=bk==='q2'?(s.settings&&s.settings.focusDayQ2):(bk==='q3'?(s.settings&&s.settings.focusDayQ3):(bk==='q4'?(s.settings&&s.settings.focusDayQ4):(bk==='q5'?(s.settings&&s.settings.focusDayQ5):(s.settings&&s.settings.focusDay))));
     if(f>=1 && f<=max) return Number(f);
     return planDayNumber();
   }
@@ -362,6 +365,7 @@
     if(currentBook()==='q2') s.settings.focusDayQ2=val;
     else if(currentBook()==='q3') s.settings.focusDayQ3=val;
     else if(currentBook()==='q4') s.settings.focusDayQ4=val;
+    else if(currentBook()==='q5') s.settings.focusDayQ5=val;
     else s.settings.focusDay=val;
     save(s);
   }
@@ -369,7 +373,7 @@
     const s=load();
     const max=planLen();
     const bk=currentBook();
-    const a=bk==='q2'?(s.settings&&s.settings.selectedDaysQ2):(bk==='q3'?(s.settings&&s.settings.selectedDaysQ3):(bk==='q4'?(s.settings&&s.settings.selectedDaysQ4):(s.settings&&s.settings.selectedDays)));
+    const a=bk==='q2'?(s.settings&&s.settings.selectedDaysQ2):(bk==='q3'?(s.settings&&s.settings.selectedDaysQ3):(bk==='q4'?(s.settings&&s.settings.selectedDaysQ4):(bk==='q5'?(s.settings&&s.settings.selectedDaysQ5):(s.settings&&s.settings.selectedDays))));
     return Array.isArray(a)?a.map(Number).filter(n=>n>=1&&n<=max).sort((x,y)=>x-y):[];
   }
   function setSelectedDays(arr){
@@ -380,6 +384,7 @@
     if(currentBook()==='q2') s.settings.selectedDaysQ2=val;
     else if(currentBook()==='q3') s.settings.selectedDaysQ3=val;
     else if(currentBook()==='q4') s.settings.selectedDaysQ4=val;
+    else if(currentBook()==='q5') s.settings.selectedDaysQ5=val;
     else s.settings.selectedDays=val;
     save(s);
   }
@@ -408,14 +413,14 @@
   function dayStatus(n){
     const s=load();
     if(dayStore(s)[String(n)]) return 'done';
-    const hasUnit=Object.keys(s.units||{}).some(k=>k.indexOf((currentBook()==='q2'?'q2-d':(currentBook()==='q3'?'q3-d':(currentBook()==='q4'?'q4-d':'d')))+n+'-')===0);
+    const hasUnit=Object.keys(s.units||{}).some(k=>k.indexOf((currentBook()==='q2'?'q2-d':(currentBook()==='q3'?'q3-d':(currentBook()==='q4'?'q4-d':(currentBook()==='q5'?'q5-d':'d'))))+n+'-')===0);
     const pr=practiceStore(s)[String(n)];
     if(hasUnit||(pr&&pr.sessions)) return 'progress';
     return 'new';
   }
   function dayScore(n){
     const s=load();
-    const units=Object.keys(s.units||{}).filter(k=>k.indexOf((currentBook()==='q2'?'q2-d':(currentBook()==='q3'?'q3-d':(currentBook()==='q4'?'q4-d':'d')))+n+'-')===0).map(k=>s.units[k]);
+    const units=Object.keys(s.units||{}).filter(k=>k.indexOf((currentBook()==='q2'?'q2-d':(currentBook()==='q3'?'q3-d':(currentBook()==='q4'?'q4-d':(currentBook()==='q5'?'q5-d':'d'))))+n+'-')===0).map(k=>s.units[k]);
     const pr=practiceStore(s)[String(n)];
     const scores=units.map(u=>u&&u.score).filter(v=>typeof v==='number');
     if(pr && typeof pr.best==='number') scores.push(pr.best);

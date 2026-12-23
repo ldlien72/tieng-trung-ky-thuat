@@ -61,3 +61,15 @@ Quyển 4 — Boya Hán ngữ Sơ cấp 2 (v8)
   Pinyin câu ví dụ ngữ pháp, bài đọc thêm và vài câu 课文 sinh tự động (bổ sung).
 - Giọng nữ/nam (Xiaoxiao/Yunxi) và đường cao độ mẫu cho từ mới, câu 课文, câu ví dụ và bài đọc thêm của Quyển 4.
 - Tiến độ Quyển 4 lưu riêng (daysQ4, dayPracticeQ4, focusDayQ4, selectedDaysQ4, khóa q4-…) trong hanngu1_elsa_v1.
+
+Quyển 5 — Giáo trình Hán ngữ 3 (v9)
+-----------------------------------
+- Chọn "Quyển 5 · Hán ngữ 3 (1–10)" ở thanh chọn quyển (Bài học, Hôm nay, Kiểm tra, Chọn ngày).
+- 10 bài 汉语教程 第二册（上）(bản tiếng Việt): 课文, 396 từ mới (pinyin, từ loại, Âm Hán Việt, nghĩa tiếng Việt),
+  54 điểm chú thích & ngữ pháp, 21 danh từ riêng, bài đọc 读后说, bài tập 改错句/综合填空 có đáp án của sách.
+- Kèm 10 file MP3 audio gốc của sách (nén mono 48 kbps) nghe trực tiếp với thanh tua trong từng bài.
+- Kế hoạch 45 ngày 14/05/2027–27/06/2027: 30 buổi học (mỗi bài 3 buổi: bài khóa & từ mới → ngữ pháp & chú thích → bài tập & bài đọc),
+  6 ngày ôn, 6 đề tuần, tổng ôn, đề cuối khóa, tổng kết.
+- Nghĩa câu 课文 và pinyin câu là dịch/sinh tham khảo (bổ sung).
+- Giọng nữ/nam (Xiaoxiao/Yunxi) và đường cao độ mẫu cho toàn bộ từ mới, câu 课文, ví dụ ngữ pháp và bài đọc.
+- Tiến độ Quyển 5 lưu riêng (daysQ5, dayPracticeQ5, focusDayQ5, selectedDaysQ5, khóa q5-…) trong hanngu1_elsa_v1.

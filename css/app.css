@@ -335,8 +335,12 @@ canvas.mic-meter{
 [data-theme="dark"] .skill-row strong.yellow,:root:not([data-theme="light"]) .skill-row strong.yellow{color:var(--yellow)}
 .btn.sm.teal, .btn.teal{background:var(--teal);color:#fff;border-color:transparent}
 
-.book-seg{margin-top:4px;flex-wrap:wrap}
-.book-seg button{font-size:13px;line-height:1.2;padding:8px 6px}
+.book-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:4px;background:transparent;padding:0;border:none}
+.book-seg button{font-size:12.5px;line-height:1.25;padding:8px 8px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.book-seg button.on{background:var(--violet);color:#fff;border-color:var(--violet)}
+.book-seg button:last-child:nth-child(odd){grid-column:1/-1}
+.orig-audio{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.orig-audio audio{width:100%;margin-top:6px;height:38px}
 .brand small#chrome-book{display:block;font-weight:600;opacity:.8}
 
 /* v6 neural audio / karaoke / voice settings */
