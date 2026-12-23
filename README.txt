@@ -73,3 +73,15 @@ Quyển 5 — Giáo trình Hán ngữ 3 (v9)
 - Nghĩa câu 课文 và pinyin câu là dịch/sinh tham khảo (bổ sung).
 - Giọng nữ/nam (Xiaoxiao/Yunxi) và đường cao độ mẫu cho toàn bộ từ mới, câu 课文, ví dụ ngữ pháp và bài đọc.
 - Tiến độ Quyển 5 lưu riêng (daysQ5, dayPracticeQ5, focusDayQ5, selectedDaysQ5, khóa q5-…) trong hanngu1_elsa_v1.
+
+Quyển 6 — Giáo trình Hán ngữ 4 (v10)
+------------------------------------
+- Chọn "Quyển 6 · Hán ngữ 4 (11–20)" ở thanh chọn quyển (Bài học, Hôm nay, Kiểm tra, Chọn ngày).
+- 10 bài 汉语教程 第二册（下）(Bài 11–20, bản tiếng Việt): 课文 (297 câu), 436 từ mới (gồm 51 补充生词; pinyin, từ loại, Âm Hán Việt, nghĩa tiếng Việt),
+  47 điểm chú thích & ngữ pháp, 14 danh từ riêng, bài đọc 读后说 (70 câu), 122 câu bài tập 改错句/综合填空 có đáp án của sách.
+- Kèm 10 file MP3 audio gốc của sách (nén mono 48 kbps) nghe trực tiếp với thanh tua trong từng bài.
+- Kế hoạch 45 ngày 28/06/2027–11/08/2027: 30 buổi học (mỗi bài 3 buổi: bài khóa & từ mới → ngữ pháp & chú thích → bài tập & bài đọc),
+  6 ngày ôn, 6 đề tuần (25 câu/đề), tổng ôn, đề cuối khóa (40 câu), tổng kết.
+- Nghĩa câu 课文 và pinyin câu là dịch/sinh tham khảo (bổ sung).
+- Giọng nữ/nam (Xiaoxiao/Yunxi) và đường cao độ mẫu cho toàn bộ từ mới, danh từ riêng, câu 课文, ví dụ ngữ pháp và bài đọc.
+- Tiến độ Quyển 6 lưu riêng (daysQ6, dayPracticeQ6, focusDayQ6, selectedDaysQ6, khóa q6-…) trong hanngu1_elsa_v1.

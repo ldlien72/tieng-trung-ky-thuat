@@ -9,9 +9,9 @@
   ];
   const TEST_DAYS_Q1={7:'kt-tuan-1',14:'kt-tuan-2',21:'kt-tuan-3',29:'kt-cuoi'};
   const D=()=>w.HN_DATA;
-  const QZ=()=>Object.assign({}, w.HN_QUIZZES||{}, w.HN_QUIZZES_Q2||{}, w.HN_QUIZZES_Q3||{}, w.HN_QUIZZES_Q4||{}, w.HN_QUIZZES_Q5||{}, (D()&&D().quizzes)||{});
-  function lessonQuizId(n){ const b=currentBk(); return ((b==='q3'||b==='q4'||b==='q5')?b+'-luyen-':'luyen-')+n; }
-  function testDays(){ return (D()&&D().tests)|| ((currentBk()==='q2'||currentBk()==='q3'||currentBk()==='q4'||currentBk()==='q5')?{}:TEST_DAYS_Q1); }
+  const QZ=()=>Object.assign({}, w.HN_QUIZZES||{}, w.HN_QUIZZES_Q2||{}, w.HN_QUIZZES_Q3||{}, w.HN_QUIZZES_Q4||{}, w.HN_QUIZZES_Q5||{}, w.HN_QUIZZES_Q6||{}, (D()&&D().quizzes)||{});
+  function lessonQuizId(n){ const b=currentBk(); return ((b==='q3'||b==='q4'||b==='q5'||b==='q6')?b+'-luyen-':'luyen-')+n; }
+  function testDays(){ return (D()&&D().tests)|| ((currentBk()==='q2'||currentBk()==='q3'||currentBk()==='q4'||currentBk()==='q5'||currentBk()==='q6')?{}:TEST_DAYS_Q1); }
   function currentBk(){ return (w.HNStore&&HNStore.currentBook)?HNStore.currentBook():'q1'; }
   function planN(){ return (w.HNStore&&HNStore.planLen)?HNStore.planLen():((D().plan||[]).length||30); }
   function markedCount(){
@@ -27,8 +27,10 @@
     if(!(w.HNBooks&&HNStore.currentBook)) return '';
     const cur=currentBk();
     const today=HNStore.todayISO();
-    const tip=cur==='q5'
-      ? '<p class="muted">Quyển 5 · Giáo trình Hán ngữ 3 (10 bài, bản tiếng Việt + audio gốc của sách) — kế hoạch 45 ngày 14/05/2027–27/06/2027. Nghĩa câu 课文 là dịch tham khảo (bổ sung).</p>'
+    const tip=cur==='q6'
+      ? '<p class="muted">Quyển 6 · Giáo trình Hán ngữ 4 (Bài 11–20, bản tiếng Việt + audio gốc của sách) — kế hoạch 45 ngày 28/06/2027–11/08/2027. Nghĩa câu 课文 là dịch tham khảo (bổ sung).</p>'
+      : cur==='q5'
+      ? '<p class="muted">Quyển 5 · Giáo trình Hán ngữ 3 (10 bài, bản tiếng Việt + audio gốc của sách) — kế hoạch 45 ngày 14/05/2027–27/06/2027. Nghĩa câu 课文 là dịch tham khảo (bổ sung). Quyển 6 (Hán ngữ 4) từ 28/06/2027.</p>'
       : cur==='q4'
       ? '<p class="muted">Quyển 4 · Boya Hán ngữ Sơ cấp 2 (25 bài, bản tiếng Việt) — kế hoạch 45 ngày 30/03/2027–13/05/2027. Nghĩa câu 课文 là dịch tham khảo (bổ sung). Quyển 5 (Hán ngữ 3) từ 14/05/2027.</p>'
       : cur==='q3'
@@ -41,8 +43,10 @@
       ? '<p class="muted">Lịch gợi ý đã chuyển sang Quyển 3 · Boya Sơ cấp 1 (13/02–29/03/2027). Quyển 1, 2 vẫn mở để ôn.</p>'
       : today<'2027-05-14'
       ? '<p class="muted">Lịch gợi ý đã chuyển sang Quyển 4 · Boya Sơ cấp 2 (30/03–13/05/2027). Quyển 1–3 vẫn mở để ôn. Quyển 5 từ 14/05/2027.</p>'
-      : '<p class="muted">Lịch gợi ý đã chuyển sang Quyển 5 · Giáo trình Hán ngữ 3 (14/05–27/06/2027). Quyển 1–4 vẫn mở để ôn.</p>';
-    return '<div class="seg book-seg">'+['q1','q2','q3','q4','q5'].map(id=>{
+      : today<'2027-06-28'
+      ? '<p class="muted">Lịch gợi ý đã chuyển sang Quyển 5 · Giáo trình Hán ngữ 3 (14/05–27/06/2027). Quyển 1–4 vẫn mở để ôn. Quyển 6 từ 28/06/2027.</p>'
+      : '<p class="muted">Lịch gợi ý đã chuyển sang Quyển 6 · Giáo trình Hán ngữ 4 (28/06–11/08/2027). Quyển 1–5 vẫn mở để ôn.</p>';
+    return '<div class="seg book-seg">'+['q1','q2','q3','q4','q5','q6'].map(id=>{
       const m=HNBooks.META[id];
       return '<button type="button" data-act="book-set" data-val="'+id+'" class="'+(cur===id?'on':'')+'">'+m.short+' · '+m.lessonsHint+'</button>';
     }).join('')+'</div>'+tip;
@@ -542,7 +546,9 @@
         '<span class="muted">'+esc(L.title_py)+' — '+esc(L.title_vi)+'</span></div></a>';
     }).join('');
     const bm=D().bookMeta||{};
-    const head=currentBk()==='q5'
+    const head=currentBk()==='q6'
+      ? '<div class="hero"><h1>10 bài Giáo trình Hán ngữ 4</h1><p class="muted">Quyển 6 · 汉语教程 第二册（下）(Bài 11–20, bản tiếng Việt + 10 file audio gốc). Nghĩa câu 课文: dịch tham khảo (bổ sung).</p></div>'
+      : currentBk()==='q5'
       ? '<div class="hero"><h1>10 bài Giáo trình Hán ngữ 3</h1><p class="muted">Quyển 5 · 汉语教程 第二册（上）(bản tiếng Việt + 10 file audio gốc). Nghĩa câu 课文: dịch tham khảo (bổ sung).</p></div>'
       : currentBk()==='q4'
       ? '<div class="hero"><h1>25 bài Boya Sơ cấp 2</h1><p class="muted">Quyển 4 · 博雅汉语 初级起步篇 II (bản tiếng Việt). Nghĩa câu 课文: dịch tham khảo (bổ sung).</p></div>'
@@ -671,7 +677,7 @@
       return '<a class="rowlink" href="#/quiz/'+id+'"><div class="badge">'+(extra||'📝')+'</div><div class="grow"><strong>'+esc(q.title)+
         '</strong><span class="muted">'+q.count+' câu · '+(sc?('Lần gần nhất '+sc.pct+'% ('+sc.at+')'):'Chấm tự động, làm lại không giới hạn')+'</span></div>'+mark+'</a>';
     }
-    const weeks=(D().weeks||((currentBk()==='q2'||currentBk()==='q3'||currentBk()==='q4'||currentBk()==='q5')?[]:[
+    const weeks=(D().weeks||((currentBk()==='q2'||currentBk()==='q3'||currentBk()==='q4'||currentBk()==='q5'||currentBk()==='q6')?[]:[
       {n:1,label:'Tuần 1 · Bài 1–3'},{n:2,label:'Tuần 2 · Bài 4–7'},{n:3,label:'Tuần 3 · Bài 8–11'},{n:4,label:'Tuần 4 · Bài 12–15'}
     ]));
     const official=Object.keys(testDays()).sort((a,b)=>Number(a)-Number(b)).map((d,i,arr)=>{

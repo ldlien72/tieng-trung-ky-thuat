@@ -682,7 +682,7 @@
         if(!list.length) return;
         html+='<div class="card"><h3>'+esc(groups[k])+'</h3>'+list.map(s=>
           '<a class="rowlink" href="#/hoi-thoai-tn/'+esc(s.id)+'"><div class="badge">'+(s.src==='bosung'?'＋':'📘')+'</div><div class="grow"><strong>'+esc(s.title)+'</strong><span class="muted"><span class="zh">'+esc(s.title_zh)+'</span>'+
-          (s.src==='bosung'?' · bổ sung':(s.book==='q3'?' · Boya Bài ':(s.book==='q4'?' · Boya 2 Bài ':(s.book==='q5'?' · Hán ngữ 3 Bài ':' · Bài ')))+(s.lesson||''))+' · cấp '+s.level+'</span></div></a>'
+          (s.src==='bosung'?' · bổ sung':(s.book==='q3'?' · Boya Bài ':(s.book==='q4'?' · Boya 2 Bài ':(s.book==='q5'?' · Hán ngữ 3 Bài ':(s.book==='q6'?' · Hán ngữ 4 Bài ':' · Bài '))))+(s.lesson||''))+' · cấp '+s.level+'</span></div></a>'
         ).join('')+'</div>';
       });
       return html;
@@ -703,7 +703,7 @@
     }
     const expects=node.expect||[];
     return crumbs('Hội thoại')+'<div class="hero"><h1>'+esc(sc.title)+' <span class="zh">'+esc(sc.title_zh)+'</span></h1>'+
-      (sc.src==='bosung'?'<p class="meta">Tài liệu bổ sung'+(sc.note?(' — '+sc.note):'')+'</p>':'<p class="meta">Theo hội thoại '+(sc.book==='q3'?'Boya Bài ':(sc.book==='q4'?'Boya 2 Bài ':(sc.book==='q5'?'Hán ngữ 3 Bài ':'Bài ')))+sc.lesson+((sc.book==='q3'||sc.book==='q4'||sc.book==='q5')?' · nghĩa tiếng Việt: dịch tham khảo (bổ sung)':'')+'</p>')+'</div>'+
+      (sc.src==='bosung'?'<p class="meta">Tài liệu bổ sung'+(sc.note?(' — '+sc.note):'')+'</p>':'<p class="meta">Theo hội thoại '+(sc.book==='q3'?'Boya Bài ':(sc.book==='q4'?'Boya 2 Bài ':(sc.book==='q5'?'Hán ngữ 3 Bài ':(sc.book==='q6'?'Hán ngữ 4 Bài ':'Bài '))))+sc.lesson+((sc.book==='q3'||sc.book==='q4'||sc.book==='q5'||sc.book==='q6')?' · nghĩa tiếng Việt: dịch tham khảo (bổ sung)':'')+'</p>')+'</div>'+
       '<div class="chat">'+hist+'</div>'+
       '<div class="card"><p class="muted">'+esc(node.hint||'Hãy đáp lại.')+' Máy đọc câu trước, rồi tự mở mic. Nhấn lần nữa để dừng, hoặc gõ.</p>'+insecureNotice()+
       HNSpeech.speakCardHTML('','','',{mode:'convo',skill:'hoithoai',kind:'convo'})+
